@@ -7,6 +7,9 @@ change. There's no AGENTS.md in the repository, so there were no instructions to
 **Recommendation: one change to the core, and nothing else yet.** `Outcome` should have what the service returned.
 Both new callers need it, and both have to read it from the database again. See [the end](#did-it-earn-its-place).
 
+*Since then, [milestone 1B](milestone-1b.md) has made this change, and the delegated list and the retry of an inspection
+work too. What's below is as it was measured in 1A.*
+
 ## Try it
 
 In `examples/inspections`, with a new database:

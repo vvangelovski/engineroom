@@ -77,7 +77,8 @@ Sign in as `supervisor` or `contractor`, with the password `demo`. Each has the 
 
 [What the prototype shows so far](docs/prototype.md) has the comparison, the whole public surface, and what isn't
 proven yet. [Milestone 1A](docs/milestone-1a.md) adds a partner's system over HTTP and simulated printers, with
-commands for trying both.
+commands for trying both. [Milestone 1B](docs/milestone-1b.md) returns what a service returned, and finds an inspection
+again whose answer got lost.
 
 ## Tests
 
