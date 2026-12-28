@@ -4,10 +4,11 @@ from django.db.models import Q
 
 from engineroom import Engine, ModelResource, operation
 
-from .forms import InspectionInput
+from .forms import FaultInput, InspectionInput, ServiceInput
 from .identities import user_key
-from .models import WorkOrder
-from .policies import may_inspect
+from .maintenance import CommandReused, report_fault, request_service
+from .models import Asset, WorkOrder
+from .policies import may_inspect, may_report_fault, may_request_service
 from .services import StaleWorkOrder, record_inspection
 
 engine = Engine()
@@ -50,6 +51,36 @@ class Jobs(ModelResource):
         )
 
 
+@engine.register
+class Assets(ModelResource):
+    key = "assets"
+    model = Asset
+    fields = ("label",)
+
+    def scope(self, ctx):
+        return Asset.objects.visible_to(ctx)
+
+    @operation(
+        key="request_service",
+        version=1,
+        form=ServiceInput,
+        allowed=may_request_service,
+        conflict=CommandReused,
+    )
+    def request_service(self, ctx, asset, values):
+        return request_service(context=ctx, asset=asset, **values)
+
+    @operation(
+        key="report_fault",
+        version=1,
+        form=FaultInput,
+        allowed=may_report_fault,
+        conflict=CommandReused,
+    )
+    def report_fault(self, ctx, asset, values):
+        return report_fault(context=ctx, asset=asset, **values)
+
+
 def assigned_to_actor(ctx):
     return Q(assigned_to=user_key(ctx.actor))
 
@@ -85,4 +116,27 @@ partner_status = engine.expose(
     resource="jobs",
     actors=("api_client",),
     fields=("reference", "asset_label", "public_status"),
+)
+partner_assets = engine.expose(
+    name="partner_assets",
+    resource="assets",
+    actors=("api_client",),
+    fields=("label",),
+)
+# What it may ask for on behalf of a user who has granted that.
+partner_requests = engine.expose(
+    name="partner_requests",
+    resource="assets",
+    actors=("api_client",),
+    delegated=True,
+    fields=("label",),
+    operations=("request_service",),
+)
+# What equipment says about itself.
+faults = engine.expose(
+    name="faults",
+    resource="assets",
+    actors=("device",),
+    fields=("label",),
+    operations=("report_fault",),
 )

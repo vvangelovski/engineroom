@@ -5,7 +5,7 @@ services ask again before they write.
 """
 
 from .identities import user_key
-from .models import Grant, Membership, WorkOrder
+from .models import Contract, Grant, Membership, WorkOrder
 
 Role = Membership.Role
 Status = WorkOrder.Status
@@ -35,6 +35,14 @@ def may_review(context, work_order):
     )
 
 
+def may_use_partner_api(context):
+    """
+    A contract, also if there's no equipment in it yet. Being a client isn't enough. This
+    says nothing about which equipment, or what can be done with it.
+    """
+    return Contract.objects.of(context.actor, context.workspace).exists()
+
+
 def may_request_service(context, asset):
     """Only a client, for someone in the office who has granted it exactly this."""
     if not context.on_behalf_of:
@@ -51,3 +59,8 @@ def may_request_service(context, asset):
 def may_report_fault(context, asset):
     """``visible_to()`` gives a device only the asset that it's on."""
     return context.actor.kind == "device" and not context.on_behalf_of
+
+
+def may_resolve(context, asset):
+    office = Membership.objects.of(context.actor, context.workspace)
+    return not context.on_behalf_of and office.filter(role__in=OFFICE).exists()

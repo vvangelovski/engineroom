@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import include, path
 from django.views.generic import TemplateView
-from workorders import after, before
+from workorders import after, before, partner_api
 
 
 def callers(views, name):
@@ -19,10 +19,20 @@ def callers(views, name):
     return path(f"{name}/", include((patterns, name)))
 
 
+# An id can be anything here, so that a wrong one gets JSON too.
+partner = [
+    path("assets/", partner_api.asset_list, name="assets"),
+    path("assets/<str:asset_id>/", partner_api.asset_detail, name="asset"),
+    path(
+        "assets/<str:asset_id>/requests/", partner_api.request_create, name="requests"
+    ),
+]
+
 urlpatterns = [
     path("", TemplateView.as_view(template_name="workorders/home.html"), name="home"),
     path("login/", LoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     callers(before, "before"),
     callers(after, "after"),
+    path("partner/v1/", include((partner, "partner"))),
 ]

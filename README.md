@@ -70,7 +70,8 @@ Sign in as `supervisor` or `contractor`, with the password `demo`. Each has the 
 ([after.py](examples/inspections/workorders/after.py), [operations.py](examples/inspections/workorders/operations.py)).
 
 [What the prototype shows so far](docs/prototype.md) has the comparison, the whole public surface, and what isn't
-proven yet.
+proven yet. [Milestone 1A](docs/milestone-1a.md) adds a partner's system over HTTP and simulated printers, with
+commands for trying both.
 
 ## Tests
 

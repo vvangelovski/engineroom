@@ -1,0 +1,8 @@
+{
+  "event_id": "evt-1042",
+  "operation": "report_fault",
+  "version": 1,
+  "asset": "printer-a",
+  "observed_at": "2026-12-28T09:30:00Z",
+  "fault_code": "maintenance_required"
+}

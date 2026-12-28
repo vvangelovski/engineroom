@@ -53,7 +53,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": os.environ.get("SQLITE_PATH", BASE_DIR / "db.sqlite3"),
             # SQLite has no row locks. This way the second of two writers waits for the
             # first, and doesn't decide on what it read before.
             "OPTIONS": {"transaction_mode": "IMMEDIATE"},
@@ -66,3 +66,6 @@ TIME_ZONE = "UTC"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
+
+# Finds out which client is calling. The example's own, with tokens for trying it out.
+PARTNER_CREDENTIALS = "workorders.credentials.read_token"

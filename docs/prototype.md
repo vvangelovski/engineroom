@@ -2,6 +2,7 @@
 
 28 December 2026, for revision 0.2 of the design. Two callers in plain Django, the core package, and the same two
 callers with it. A partner's system and a device use the core too, in tests. Nothing here is stable yet.
+[Milestone 1A](milestone-1a.md) came after this, and has some of what's missing below.
 
 ## Before and after
 
@@ -93,7 +94,8 @@ Tested, with identities that the example keeps in its own tables:
 | The same key with another issuer, or of another kind | Someone else |
 | Revoked, expired, switched off, gone or moved after the offer | Refused by `execute()`, and by the service when it's called directly |
 
-The service request and the fault are [only in the tests](../examples/inspections/workorders/tests/pilots.py). To see
+The service request and the fault were only in the tests then. Since milestone 1A they're in the example, in
+[maintenance.py](../examples/inspections/workorders/maintenance.py). To see
 whether the tests notice a missing check, 17 checks were taken out one at a time. The first round found one that
 nothing tested: without it, a client could have inspected a work order that's assigned to nobody. That has a test
 now, and removing any of the 17 fails.
