@@ -1,0 +1,16 @@
+{% extends "backroom/base.html" %}
+{% load backroom %}
+{% block title %}{{ order.asset_label }}{% endblock %}
+{% block content %}
+  <p><a class="br-up" href="{% url "admin:workorders_workorder_changelist" %}">Work orders</a></p>
+  <h1>Inspect: {{ order.asset_label }}</h1>
+  <p>Due {{ order.due_at }}, assigned to {{ order.assignee|default:"nobody" }}. {{ order.status_label }}.</p>
+  {% if changed %}<div class="br-message br-message-error" role="alert"><p>This work order has changed since you opened it, so nothing was saved.
+    {% if can_inspect %}Look at it again, and send your answers if they’re still right.{% else %}It can’t be inspected any more.{% endif %}</p></div>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ revision }}">
+    {% form form %}
+    {% if can_inspect %}<div class="br-form-buttons"><button class="br-button br-button-primary">Save</button></div>{% endif %}
+  </form>
+{% endblock %}
