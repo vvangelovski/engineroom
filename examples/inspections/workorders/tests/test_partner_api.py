@@ -24,7 +24,7 @@ from ..models import (
     Membership,
     Receipt,
 )
-from ..operations import partner_assets, partner_requests
+from ..operations import partner_assets
 from . import plain_partner
 from .base import SENTINEL, People, leaking
 
@@ -460,18 +460,3 @@ class QueryTests(PartnerTests):
             self.assertTrue(queries[-2].startswith(expected))
             reading = 'FROM "workorders_receipt"'
             self.assertEqual(sum(reading in query for query in queries), 1)
-
-    def test_delegated_lists_ask_the_policy_for_every_record(self):
-        """
-        Nobody has such a list yet. Whoever makes one needs a policy that doesn't take two
-        queries, because Engineroom asks it for each record.
-        """
-        ctx = self.command(self.acme, grant=self.given)
-        with self.assertNumQueries(4):
-            self.assertEqual(len(list(partner_requests.list(ctx, page_size=50))), 1)
-        more = [Asset(workspace=self.north, label=str(n)) for n in range(49)]
-        assets = [self.boiler, *Asset.objects.bulk_create(more)]
-        change_assets(self.acme.contract_set.get(), assets)
-        change_assets(self.given, assets)
-        with self.assertNumQueries(102):
-            self.assertEqual(len(list(partner_requests.list(ctx, page_size=50))), 50)

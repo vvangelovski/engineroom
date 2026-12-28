@@ -6,15 +6,19 @@ connection of its own, and the second one is known to wait before the first one 
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from unittest import mock
 
 from django.db import connection
 from django.test import TransactionTestCase
+from django.utils import timezone
 
 from engineroom import Status
 
 from ..access import change_assets, revoke_grant
 from ..models import (
     ApiClient,
+    Asset,
     Contract,
     Device,
     MaintenanceRequest,
@@ -115,6 +119,20 @@ class RevokingTests(People, Races, TransactionTestCase):
             self.assertIn(outcome.status, REFUSED)
             self.assertIsNone(outcome.result)
             self.assertAdded(1)
+
+    def test_a_grant_that_expires_while_the_write_waits(self):
+        """At the asset, after all rows of the permission are locked."""
+        write, _ = self.partner("late")
+        tomorrow = timezone.now() + timedelta(days=2)
+        clock = mock.patch.object(timezone, "now", return_value=tomorrow)
+        self.addCleanup(mock.patch.stopall)
+        outcome = self.race(
+            lambda: Asset.objects.select_for_update().get(pk=self.boiler.pk),
+            write,
+            meanwhile=clock.start,
+        )
+        self.assertIn(outcome.status, REFUSED)
+        self.assertEqual(MaintenanceRequest.objects.count(), 0)
 
     # The same command more than once
 

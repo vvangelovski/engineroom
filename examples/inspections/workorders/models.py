@@ -58,13 +58,21 @@ class AssetQuerySet(models.QuerySet):
         """
         The equipment that this caller knows of. A device has only its own, a client what's in
         its contract, and someone acting for a user only what's in the grant as well.
+
+        For the last one each asset gets the ``granted_operations`` and ``represented_role``
+        that the policy looks at, so that it needs no queries of its own. They're as true as
+        the query was: a write has to ask for them again when it has its locks.
         """
         assets = self.filter(workspace__slug=context.workspace)
         if context.on_behalf_of:
             grants = Grant.objects.live(context)
             client = assets.visible_to_actor(context.actor, context.workspace)
             user = assets.visible_to_actor(context.on_behalf_of, context.workspace)
-            return assets.filter(
+            roles = Membership.objects.of(context.on_behalf_of, context.workspace)
+            return assets.annotate(
+                granted_operations=Subquery(grants.values("operations")),
+                represented_role=Subquery(roles.values("role")),
+            ).filter(
                 Q(pk__in=grants.values("assets"))
                 & Q(pk__in=client.values("pk"))
                 & Q(pk__in=user.values("pk"))

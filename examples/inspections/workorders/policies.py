@@ -5,7 +5,7 @@ services ask again before they write.
 """
 
 from .identities import user_key
-from .models import Contract, Grant, Membership, WorkOrder
+from .models import Contract, Membership, WorkOrder
 
 Role = Membership.Role
 Status = WorkOrder.Status
@@ -45,14 +45,10 @@ def may_use_partner_api(context):
 
 def may_request_service(context, asset):
     """Only a client, for someone in the office who has granted it exactly this."""
-    if not context.on_behalf_of:
-        return False
-    grant = Grant.objects.live(context).first()
-    represented = Membership.objects.of(context.on_behalf_of, context.workspace)
     return (
-        grant is not None
-        and "request_service" in grant.operations
-        and represented.filter(role__in=OFFICE).exists()
+        context.on_behalf_of is not None
+        and "request_service" in asset.granted_operations
+        and asset.represented_role in OFFICE
     )
 
 
