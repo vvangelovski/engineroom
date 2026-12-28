@@ -19,7 +19,28 @@ from ..models import (
     Workspace,
 )
 
+SENTINEL = "private-7f3a"
 NOON = datetime(2026, 12, 28, 12, tzinfo=UTC)
+
+
+class Leaky:
+    """Works as what it's made of, and shows a secret wherever it's written as a whole."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def __str__(self):
+        return SENTINEL
+
+    __repr__ = __str__
+
+
+def leaking(service):
+    """The service, with everything that it returns made leaky."""
+    return lambda **options: Leaky(service(**options))
 
 
 class People:
@@ -101,6 +122,17 @@ class People:
             observed_at=NOON,
         )
         return CommandContext.of(ctx, command)
+
+    def submit(self, exposure, ctx, record_id, data):
+        """As the adapters for partners and devices do it. The result is the receipt."""
+        return exposure.execute(
+            ctx,
+            record_id,
+            operation=ctx.command.operation,
+            version=ctx.command.version,
+            data=data,
+            include_record=False,
+        )
 
     def ref(self, actor):
         if isinstance(actor, ActorRef):

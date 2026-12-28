@@ -107,27 +107,44 @@ class Exposure:
         version,
         expected_revision=None,
         data=None,
+        include_record=True,
     ):
         """
         Check everything again, and call the operation. Whatever is refused is an outcome.
         A crash isn't: it goes on to the caller, with the correlation id in its traceback.
 
-        What the operation returns isn't passed on. The outcome has the record instead, with
-        the fields that are exposed.
+        The outcome has the record as it is now, with the fields that are exposed, and what the
+        operation returned as ``result``. With ``include_record=False`` the record isn't read
+        again after the operation. Everything is still checked before it.
 
         Every decision goes to the log "engineroom", without the data.
         """
         decision = "crashed"
         try:
             outcome = self._execute(
-                ctx, record_id, operation, version, expected_revision, data
+                ctx,
+                record_id,
+                operation,
+                version,
+                expected_revision,
+                data,
+                include_record,
             )
             decision = outcome.status.value
         finally:
             self._log(ctx, record_id, operation, version, decision)
         return outcome
 
-    def _execute(self, ctx, record_id, operation, version, expected_revision, data):
+    def _execute(
+        self,
+        ctx,
+        record_id,
+        operation,
+        version,
+        expected_revision,
+        data,
+        include_record,
+    ):
         if not self._takes(ctx):
             return Outcome(Status.UNAVAILABLE)
         versions = self.operations.get(operation)
@@ -166,7 +183,7 @@ class Exposure:
 
         call = replace(ctx, expected_revision=expected_revision)
         try:
-            operation.handler(self.resource, call, record, form.cleaned_data)
+            result = operation.handler(self.resource, call, record, form.cleaned_data)
         except operation.conflict:
             return Outcome(Status.CONFLICT)
         except PermissionDenied:
@@ -184,7 +201,8 @@ class Exposure:
                 f"exposed as '{self.name}'. Correlation id: {ctx.correlation_id}"
             )
             raise
-        return Outcome(Status.OK, record=self.get(ctx, record_id))
+        record = self.get(ctx, record_id) if include_record else None
+        return Outcome(Status.OK, record=record, result=result)
 
     def _log(self, ctx, record_id, operation, version, decision):
         # The caller can have made up these three.

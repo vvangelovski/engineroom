@@ -56,7 +56,7 @@ Everything that `engineroom` exports:
 | `@operation` | `key`, `version`, `allowed`, `form`, `conflict` |
 | `ActorRef` | `kind`, `issuer`, `key`: strings that aren't empty |
 | `CallContext` | `actor`, `workspace`, `correlation_id`, `on_behalf_of`, `grant_id`, `expected_revision`, `is_delegated` |
-| `Outcome` | `status`, `ok`, `record`, `errors`, `form` |
+| `Outcome` | `status`, `ok`, `record`, `errors`, `form`, and since [milestone 1B](milestone-1b.md) `result` |
 | `Status` | `ok`, `invalid`, `unavailable`, `forbidden`, `conflict`, `unsupported_version` |
 
 An exposure, from `engine.expose()`, has the four calls of the design:
@@ -66,7 +66,7 @@ An exposure, from `engine.expose()`, has the four calls of the design:
 | `describe(ctx)` | A `dict` for JSON, or `None` if the actor can't see any record |
 | `list(ctx, filters, page, page_size)` | A Django `Page` of records. `ValidationError` for a filter or page that can't be |
 | `get(ctx, record_id)` | A record with `id`, `revision`, `fields` and `operations`, or `None` |
-| `execute(ctx, record_id, operation, version, expected_revision, data)` | An `Outcome` |
+| `execute(ctx, record_id, operation, version, expected_revision, data)` | An `Outcome`. Since [milestone 1B](milestone-1b.md) it also takes `include_record` |
 
 ## What changed for revision 0.2
 
@@ -115,7 +115,7 @@ now, and removing any of the 17 fails.
 - **The revision is compared twice.** `execute()` does it before the policy, for the right message. The service does
   it with the row locked, and that's the one that counts. No revision at all is a conflict too.
 - **What the service returns isn't passed on.** The outcome has the record as it is now, with the exposed fields, or
-  nothing if the actor can't see it any more.
+  nothing if the actor can't see it any more. [Milestone 1B](milestone-1b.md) changed that: it's in `result`.
 - **A crash isn't an outcome.** It goes on as an exception, so that Django reports it, with the operation and the
   correlation id added to its traceback. The interface shows that id.
 - **Inputs are looked up by the exact class of the field.** To Python, `DecimalField` is an `IntegerField`, and a

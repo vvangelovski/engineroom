@@ -16,7 +16,6 @@ from .identities import registered_ref
 from .messages import BadMessage, is_command_id, is_text, is_version, read_message
 from .models import Asset, Device
 from .operations import faults
-from .receipts import submit
 
 logger = logging.getLogger(__name__)
 
@@ -105,9 +104,21 @@ def handle(raw, issuer, key, received_at, correlation_id):
     asset = Asset.objects.visible_to(ctx).filter(tag=envelope["asset"]).first()
     if asset is None:
         return refuse("unavailable")
-    outcome, receipt = submit(faults, ctx, asset.pk, data)
+    outcome = faults.execute(
+        ctx,
+        asset.pk,
+        operation=ctx.command.operation,
+        version=ctx.command.version,
+        data=data,
+        include_record=False,
+    )
     if not outcome.ok:
         return refuse(REFUSALS[outcome.status], fields=outcome.errors)
+    return write_receipt(outcome.result)
+
+
+def write_receipt(receipt):
+    """Name by name, since the receipt has more in it than the device is told."""
     return {
         "event_id": receipt.command_id,
         "status": "accepted",

@@ -5,13 +5,16 @@ import logging
 from datetime import timedelta
 from unittest import mock
 
-from django.test import TestCase, override_settings
+from django.db import connection
+from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from engineroom import ActorRef
 
 from ..access import change_assets, revoke_grant
 from ..credentials import Caller, issue_token
+from ..maintenance import request_service
 from ..models import (
     Asset,
     ClientCredential,
@@ -23,12 +26,12 @@ from ..models import (
 )
 from ..operations import partner_assets, partner_requests
 from . import plain_partner
-from .base import People
+from .base import SENTINEL, People, leaking
 
 ASSETS = "/partner/v1/assets/"
 
 
-class PartnerTests(People, TestCase):
+class PartnerTestCase(People):
     def setUp(self):
         self.create_people()
         self.boiler = self.order.asset
@@ -71,6 +74,10 @@ class PartnerTests(People, TestCase):
 
     def labels(self, token=None):
         return [asset["label"] for asset in self.read(token=token).json()["assets"]]
+
+
+class PartnerTests(PartnerTestCase, TestCase):
+    pass
 
 
 class ReadingTests(PartnerTests):
@@ -386,13 +393,46 @@ class PlainWritingTests(WritingTests):
     def setUp(self):
         super().setUp()
         patched = mock.patch(
-            "workorders.partner_api.submit", side_effect=plain_partner.submit
+            "workorders.partner_api.partner_requests", plain_partner.partner_requests
         )
         patched.start()
         self.addCleanup(patched.stop)
 
 
+class LostAnswerTests(PartnerTestCase, TransactionTestCase):
+    def test_what_is_committed_stays(self):
+        """The answer can't be made any more, and no transaction is open by then."""
+
+        def fail(receipt):
+            self.assertFalse(connection.in_atomic_block)
+            raise RuntimeError
+
+        with (
+            mock.patch("workorders.partner_api.write_receipt", fail),
+            self.assertLogs("workorders", "ERROR"),
+        ):
+            self.assertRefused(self.write(), 500, "internal_error", retryable=True)
+        self.assertSaved(1)
+        saved = MaintenanceRequest.objects.get()
+        self.assertEqual(self.write().json()["request"], str(saved.pk))
+        self.assertSaved(1)
+
+
 class LogTests(PartnerTests):
+    def test_the_receipt_itself_is_nowhere(self):
+        leaky = leaking(request_service)
+        with (
+            mock.patch("workorders.operations.request_service", leaky),
+            self.assertLogs(level=logging.DEBUG) as logs,
+        ):
+            response = self.write()
+        self.assertEqual(
+            set(response.json()), {"command_id", "status", "request", "received_at"}
+        )
+        self.assertNotContains(response, SENTINEL, status_code=201)
+        self.assertNotIn(SENTINEL, str(response.headers))
+        self.assertNotIn(SENTINEL, str([vars(record) for record in logs.records]))
+
     def test_nothing_private_in_the_logs(self):
         create = "workorders.maintenance.Receipt.objects.create"
         with self.assertLogs(level=logging.INFO) as logs:
@@ -411,6 +451,16 @@ class LogTests(PartnerTests):
 
 
 class QueryTests(PartnerTests):
+    def test_a_write_reads_nothing_after_it(self):
+        for expected in ["INSERT", "SELECT"]:  # A copy only finds its receipt.
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(self.write().status_code, 201)
+            queries = [query["sql"] for query in captured]
+            self.assertTrue(queries[-1].startswith("RELEASE"))
+            self.assertTrue(queries[-2].startswith(expected))
+            reading = 'FROM "workorders_receipt"'
+            self.assertEqual(sum(reading in query for query in queries), 1)
+
     def test_delegated_lists_ask_the_policy_for_every_record(self):
         """
         Nobody has such a list yet. Whoever makes one needs a policy that doesn't take two

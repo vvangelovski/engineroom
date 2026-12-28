@@ -22,7 +22,6 @@ from ..models import (
     Receipt,
 )
 from ..operations import faults, partner_requests
-from ..receipts import submit
 from .base import People
 from .races import Races, in_thread
 
@@ -64,7 +63,7 @@ class RevokingTests(People, Races, TransactionTestCase):
         ctx = self.command(client, grant=grant)
 
         def write():
-            return submit(
+            return self.submit(
                 partner_requests, ctx, self.boiler.pk, {"summary": "It leaks"}
             )
 
@@ -82,7 +81,7 @@ class RevokingTests(People, Races, TransactionTestCase):
         ctx = self.command(device, "report_fault")
 
         def write():
-            return submit(faults, ctx, asset.pk, {"fault_code": "jam"})
+            return self.submit(faults, ctx, asset.pk, {"fault_code": "jam"})
 
         return write, change
 
@@ -99,22 +98,22 @@ class RevokingTests(People, Races, TransactionTestCase):
 
     def test_the_change_is_first(self):
         for write, change in self.each():
-            outcome, receipt = self.race(change, write)
+            outcome = self.race(change, write)
             self.assertIn(outcome.status, REFUSED)
-            self.assertIsNone(receipt)
+            self.assertIsNone(outcome.result)
             self.assertAdded(0)
 
     def test_the_write_is_first(self):
         for write, change in self.each():
 
             def first(write=write):
-                self.assertTrue(write()[0].ok)
+                self.assertTrue(write().ok)
 
             self.race(first, change)
             # The permission is gone now, and so is the receipt of what was done with it.
-            outcome, receipt = write()
+            outcome = write()
             self.assertIn(outcome.status, REFUSED)
-            self.assertIsNone(receipt)
+            self.assertIsNone(outcome.result)
             self.assertAdded(1)
 
     # The same command more than once
@@ -135,8 +134,8 @@ class RevokingTests(People, Races, TransactionTestCase):
             Receipt.objects.all().delete()
             MaintenanceRequest.objects.all().delete()
             results = self.at_once([write] * 8)
-            self.assertTrue(all(outcome.ok for outcome, _ in results))
-            self.assertEqual(len({receipt.pk for _, receipt in results}), 1)
+            self.assertTrue(all(outcome.ok for outcome in results))
+            self.assertEqual(len({outcome.result.pk for outcome in results}), 1)
             self.assertEqual(MaintenanceRequest.objects.count(), 1)
             self.assertEqual(Receipt.objects.count(), 1)
 
@@ -147,11 +146,13 @@ class RevokingTests(People, Races, TransactionTestCase):
         )
 
         def write(summary):
-            return submit(partner_requests, ctx, self.boiler.pk, {"summary": summary})
+            return self.submit(
+                partner_requests, ctx, self.boiler.pk, {"summary": summary}
+            )
 
         results = self.at_once([lambda: write("It leaks"), lambda: write("It hisses")])
         self.assertEqual(
-            sorted(outcome.status for outcome, _ in results),
+            sorted(outcome.status for outcome in results),
             [Status.CONFLICT, Status.OK],
         )
         self.assertEqual(MaintenanceRequest.objects.count(), 1)
@@ -162,10 +163,10 @@ class RevokingTests(People, Races, TransactionTestCase):
 
         def write(device):
             ctx = self.command(device, "report_fault")
-            return submit(faults, ctx, asset.pk, {"fault_code": "jam"})
+            return self.submit(faults, ctx, asset.pk, {"fault_code": "jam"})
 
         results = self.at_once([lambda d=device: write(d) for device in devices])
         self.assertEqual(
-            sorted(receipt.effect for _, receipt in results), ["added", "opened"]
+            sorted(outcome.result.effect for outcome in results), ["added", "opened"]
         )
         self.assertEqual(MaintenanceRequest.objects.count(), 1)

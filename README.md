@@ -44,7 +44,13 @@ job = contractor.get(ctx, pk)       # its fields, its revision, and what this us
 outcome = contractor.execute(ctx, pk, operation="inspect", version=1,
                              expected_revision="17", data={"result": "pass"})
 outcome.status                      # ok, invalid, unavailable, forbidden, conflict…
+outcome.record                      # as it is now, or None if this user can't see it any more
+outcome.result                      # what the service returned, here the Inspection
 ```
+
+`result` is for your own code. It can be a model with private fields, so make the response of it name by name, and
+don't serialize an outcome as it is. A caller that needs only the result says `include_record=False`. Then the record
+isn't read again after the write, and everything is checked as always.
 
 The model, queryset, policy, form and service are ordinary Django. The service checks everything itself, because
 Engineroom's answer can be old by the time something is saved.
