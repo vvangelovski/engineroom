@@ -182,8 +182,7 @@ class CallerTests(People):
 
     def assign(self, assignee):
         assign(
-            actor=self.dispatcher,
-            workspace=self.north,
+            context=self.context(self.dispatcher),
             work_order=self.boiler,
             expected_revision=1,
             assignee=assignee,

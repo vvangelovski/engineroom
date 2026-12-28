@@ -26,11 +26,22 @@ class Engine:
         return resource_class
 
     def expose(
-        self, *, name, resource, fields, operations=(), filters=(), restrict=None
+        self,
+        *,
+        name,
+        resource,
+        actors,
+        fields,
+        delegated=False,
+        operations=(),
+        filters=(),
+        restrict=None,
     ):
         """
-        Choose what an interface gets. ``restrict(ctx)`` returns a ``Q`` that narrows the
-        scope of the resource, and can't widen it.
+        Choose what an interface gets. ``actors`` are the kinds that it's for, and anyone else
+        gets nothing. It takes direct calls, or with ``delegated`` only those on behalf of
+        someone. ``restrict(ctx)`` returns a ``Q`` that narrows the scope of the resource, and
+        can't widen it.
         """
         if name in self._exposures:
             raise ImproperlyConfigured(f"There's already an exposure named '{name}'.")
@@ -39,6 +50,11 @@ class Engine:
                 f"The exposure '{name}' is of '{resource}', which isn't registered."
             )
         declared, registered = self._resources[resource]
+        actors = names(actors, f"The actors of the exposure '{name}'")
+        if not actors:
+            raise ImproperlyConfigured(
+                f"The exposure '{name}' needs the kinds of actors."
+            )
         fields = names(fields, f"The fields of the exposure '{name}'")
         operations = names(operations, f"The operations of the exposure '{name}'")
         filters = names(filters, f"The filters of the exposure '{name}'")
@@ -67,6 +83,8 @@ class Engine:
         return Exposure(
             name=name,
             resource=declared,
+            actors=actors,
+            delegated=delegated,
             fields=fields,
             operations={key: registered[key] for key in operations},
             filters=filters,

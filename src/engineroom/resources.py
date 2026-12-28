@@ -29,8 +29,8 @@ def operation(*, key, version, allowed, form=forms.Form, conflict=()):
                    allowed=may_inspect, conflict=StaleWorkOrder)
         def inspect(self, ctx, work_order, values): ...
 
-    ``allowed`` is a policy of the project, called with the actor and the record. The service
-    has to check the same one. ``conflict`` is what the service raises when the record has
+    ``allowed`` is a policy of the project, called with the context and the record. The
+    service has to check the same one. ``conflict`` is what the service raises when the record has
     changed.
     """
 
@@ -59,7 +59,10 @@ class ModelResource:
     max_page_size = 100
 
     def scope(self, ctx):
-        """The records that ``ctx.actor`` can see in ``ctx.workspace``, as a queryset."""
+        """
+        The records that this caller can see, as a queryset. For a delegated call that's what
+        the grant, the actor and whoever they act for all have in common.
+        """
         raise NotImplementedError
 
     def get_form_kwargs(self, ctx, operation, record):

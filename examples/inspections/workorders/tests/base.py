@@ -1,8 +1,21 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
-from ..models import Asset, Membership, WorkOrder, Workspace
+from engineroom import ActorRef, CallContext
+
+from ..identities import registered_ref, user_ref
+from ..models import (
+    ApiClient,
+    Asset,
+    Contract,
+    Device,
+    Grant,
+    Membership,
+    WorkOrder,
+    Workspace,
+)
 
 
 class People:
@@ -35,3 +48,49 @@ class People:
             assignment_number=1 if assigned_to else 0,
             **values,
         )
+
+    # Those that aren't people
+
+    def client_of(self, *assets, key="acme", issuer="partners", workspace=None):
+        client, _ = ApiClient.objects.get_or_create(
+            issuer=issuer, key=key, defaults={"name": key}
+        )
+        contract = Contract.objects.create(
+            client=client, workspace=workspace or self.north
+        )
+        contract.assets.set(assets)
+        return client
+
+    def device_on(self, asset, key, issuer="workshop"):
+        return Device.objects.create(issuer=issuer, key=key, asset=asset)
+
+    def grant(self, client, user, *assets, operations=("request_service",), days=1):
+        grant = Grant.objects.create(
+            client=client,
+            user=user,
+            workspace=self.north,
+            operations=list(operations),
+            expires_at=timezone.now() + timedelta(days=days),
+        )
+        grant.assets.set(assets)
+        return grant
+
+    def context(self, actor, workspace=None, grant=None, **options):
+        """What an adapter would make once it knows who's calling."""
+        if grant:
+            options.setdefault("on_behalf_of", user_ref(grant.user))
+            options["grant_id"] = str(grant.key)
+        return CallContext(
+            actor=self.ref(actor),
+            workspace=(workspace or self.north).slug,
+            **{"correlation_id": "call-1", **options},
+        )
+
+    def ref(self, actor):
+        if isinstance(actor, ActorRef):
+            return actor
+        if isinstance(actor, ApiClient):
+            return registered_ref("api_client", actor)
+        if isinstance(actor, Device):
+            return registered_ref("device", actor)
+        return user_ref(actor)

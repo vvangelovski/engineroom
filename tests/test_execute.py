@@ -2,7 +2,7 @@ import traceback
 
 from django.db import transaction
 
-from engineroom import Context, Status, operation
+from engineroom import Status, operation
 
 from .models import Ticket
 from .test_reading import ANA, BOB, STRANGER, ReadingTests
@@ -70,7 +70,7 @@ class ExecuteTests(ReadingTests):
 
         self.close(build(Watched), expected_revision=1)
         ((ctx, ticket, values),) = seen
-        self.assertEqual((ctx.actor, ctx.workspace), ("ana", "red"))
+        self.assertEqual((ctx.actor, ctx.workspace), (ANA.actor, "red"))
         self.assertEqual(ctx.correlation_id, ANA.correlation_id)
         self.assertEqual(ctx.expected_revision, "1")
         self.assertIsNone(ANA.expected_revision)
@@ -214,10 +214,3 @@ class WithoutRevisionTests(ReadingTests):
             BOB, self.second.pk, operation="poke", version=1, expected_revision="5"
         )
         self.assertTrue(outcome.ok)
-
-
-class ContextTests(ReadingTests):
-    def test_every_context_has_a_correlation_id_of_its_own(self):
-        self.assertNotEqual(
-            Context("ana").correlation_id, Context("ana").correlation_id
-        )

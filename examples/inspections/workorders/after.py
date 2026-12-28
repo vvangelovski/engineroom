@@ -6,9 +6,10 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
 
-from engineroom import Context, Status
+from engineroom import Status
 
 from .forms import InspectionInput
+from .identities import context_for
 from .operations import contractor, staff
 from .workspaces import CONTRACTORS, STAFF, get_workspace
 
@@ -64,11 +65,12 @@ def inspect(request, exposure, ctx, pk, template, done):
 
 @login_required
 def staff_list(request, slug):
-    ctx = Context(request.user, get_workspace(request, slug, STAFF))
+    workspace = get_workspace(request, slug, STAFF)
+    ctx = context_for(request, workspace)
     return render(
         request,
         "workorders/staff_list.html",
-        {"workspace": ctx.workspace, "page": get_page(staff, ctx, request)},
+        {"workspace": workspace, "page": get_page(staff, ctx, request)},
     )
 
 
@@ -78,17 +80,19 @@ def staff_inspect(request, slug, pk):
         messages.success(request, "Inspection recorded.")
         return redirect("after:staff_list", slug)
 
-    ctx = Context(request.user, get_workspace(request, slug, STAFF))
+    workspace = get_workspace(request, slug, STAFF)
+    ctx = context_for(request, workspace)
     return inspect(request, staff, ctx, pk, "workorders/staff_inspect.html", done)
 
 
 @login_required
 def contractor_list(request, slug):
-    ctx = Context(request.user, get_workspace(request, slug, CONTRACTORS))
+    workspace = get_workspace(request, slug, CONTRACTORS)
+    ctx = context_for(request, workspace)
     return render(
         request,
         "workorders/contractor_list.html",
-        {"workspace": ctx.workspace, "page": get_page(contractor, ctx, request)},
+        {"workspace": workspace, "page": get_page(contractor, ctx, request)},
     )
 
 
@@ -98,7 +102,8 @@ def contractor_inspect(request, slug, pk):
         messages.success(request, "Thank you, we have your inspection.")
         return redirect("after:contractor_list", slug)
 
-    ctx = Context(request.user, get_workspace(request, slug, CONTRACTORS))
+    workspace = get_workspace(request, slug, CONTRACTORS)
+    ctx = context_for(request, workspace)
     return inspect(
         request, contractor, ctx, pk, "workorders/contractor_inspect.html", done
     )

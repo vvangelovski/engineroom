@@ -12,6 +12,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import InspectionInput
+from .identities import context_for
 from .models import WorkOrder
 from .policies import may_inspect
 from .services import StaleWorkOrder, record_inspection
@@ -21,7 +22,8 @@ from .workspaces import CONTRACTORS, STAFF, get_workspace
 @login_required
 def staff_list(request, slug):
     workspace = get_workspace(request, slug, STAFF)
-    orders = WorkOrder.objects.visible_to(request.user, workspace)
+    context = context_for(request, workspace)
+    orders = WorkOrder.objects.visible_to(context)
     try:
         page = Paginator(orders.order_by("due_at", "pk"), 25).page(
             request.GET.get("page", 1)
@@ -29,7 +31,7 @@ def staff_list(request, slug):
     except InvalidPage:
         raise Http404 from None
     for order in page:
-        order.can_inspect = may_inspect(request.user, order)
+        order.can_inspect = may_inspect(context, order)
     return render(
         request, "workorders/staff_list.html", {"workspace": workspace, "page": page}
     )
@@ -38,22 +40,22 @@ def staff_list(request, slug):
 @login_required
 def staff_inspect(request, slug, pk):
     workspace = get_workspace(request, slug, STAFF)
-    orders = WorkOrder.objects.visible_to(request.user, workspace)
+    context = context_for(request, workspace)
+    orders = WorkOrder.objects.visible_to(context)
     order = get_object_or_404(orders, pk=pk)
     form, status = InspectionInput(), 200
     if request.method == "POST":
         form = InspectionInput(request.POST)
         if request.POST.get("revision") != str(order.revision):
             status = 409
-        elif not may_inspect(request.user, order):
+        elif not may_inspect(context, order):
             raise PermissionDenied
         elif not form.is_valid():
             status = 422
         else:
             try:
                 record_inspection(
-                    actor=request.user,
-                    workspace=workspace,
+                    context=context,
                     work_order=order,
                     expected_revision=request.POST["revision"],
                     **form.cleaned_data,
@@ -70,7 +72,7 @@ def staff_inspect(request, slug, pk):
                 return redirect("before:staff_list", slug)
         if status == 409:
             order = get_object_or_404(orders, pk=pk)
-    elif not may_inspect(request.user, order):
+    elif not may_inspect(context, order):
         raise PermissionDenied
     return render(
         request,
@@ -78,7 +80,7 @@ def staff_inspect(request, slug, pk):
         {
             "order": order,
             "revision": order.revision,
-            "can_inspect": may_inspect(request.user, order),
+            "can_inspect": may_inspect(context, order),
             "form": form,
             "changed": status == 409,
         },
@@ -89,7 +91,8 @@ def staff_inspect(request, slug, pk):
 @login_required
 def contractor_list(request, slug):
     workspace = get_workspace(request, slug, CONTRACTORS)
-    orders = WorkOrder.objects.visible_to(request.user, workspace)
+    context = context_for(request, workspace)
+    orders = WorkOrder.objects.visible_to(context)
     orders = orders.filter(assigned_to=request.user)
     try:
         page = Paginator(orders.order_by("due_at", "pk"), 25).page(
@@ -98,7 +101,7 @@ def contractor_list(request, slug):
     except InvalidPage:
         raise Http404 from None
     for order in page:
-        order.can_inspect = may_inspect(request.user, order)
+        order.can_inspect = may_inspect(context, order)
     return render(
         request,
         "workorders/contractor_list.html",
@@ -109,7 +112,8 @@ def contractor_list(request, slug):
 @login_required
 def contractor_inspect(request, slug, pk):
     workspace = get_workspace(request, slug, CONTRACTORS)
-    orders = WorkOrder.objects.visible_to(request.user, workspace)
+    context = context_for(request, workspace)
+    orders = WorkOrder.objects.visible_to(context)
     orders = orders.filter(assigned_to=request.user)
     order = get_object_or_404(orders, pk=pk)
     form, status = InspectionInput(), 200
@@ -117,15 +121,14 @@ def contractor_inspect(request, slug, pk):
         form = InspectionInput(request.POST)
         if request.POST.get("revision") != str(order.revision):
             status = 409
-        elif not may_inspect(request.user, order):
+        elif not may_inspect(context, order):
             raise PermissionDenied
         elif not form.is_valid():
             status = 422
         else:
             try:
                 record_inspection(
-                    actor=request.user,
-                    workspace=workspace,
+                    context=context,
                     work_order=order,
                     expected_revision=request.POST["revision"],
                     **form.cleaned_data,
@@ -142,7 +145,7 @@ def contractor_inspect(request, slug, pk):
                 return redirect("before:contractor_list", slug)
         if status == 409:
             order = get_object_or_404(orders, pk=pk)
-    elif not may_inspect(request.user, order):
+    elif not may_inspect(context, order):
         raise PermissionDenied
     return render(
         request,
@@ -150,7 +153,7 @@ def contractor_inspect(request, slug, pk):
         {
             "order": order,
             "revision": order.revision,
-            "can_inspect": may_inspect(request.user, order),
+            "can_inspect": may_inspect(context, order),
             "form": form,
             "changed": status == 409,
         },

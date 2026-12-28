@@ -1,14 +1,12 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from engineroom import Context
-
 from .models import Queue, Ticket
-from .tickets import build, mine
+from .tickets import build, mine, person
 
-ANA = Context(actor="ana", workspace="red")
-BOB = Context(actor="bob", workspace="red")
-STRANGER = Context(actor="ana", workspace="blue")
+ANA = person("ana")
+BOB = person("bob")
+STRANGER = person("ana", workspace="blue")
 
 
 class ReadingTests(TestCase):
@@ -51,7 +49,7 @@ class DescribeTests(ReadingTests):
         self.assertIsNone(build().describe(STRANGER))
 
     def test_the_restriction_counts(self):
-        nobody = Context(actor="eve", workspace="red")
+        nobody = person("eve")
         self.assertIsNotNone(build().describe(nobody))
         self.assertIsNone(build(restrict=mine).describe(nobody))
 

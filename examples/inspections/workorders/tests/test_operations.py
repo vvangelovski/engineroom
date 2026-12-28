@@ -3,10 +3,9 @@
 import json
 from unittest import mock
 
-from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
 
-from engineroom import Context, Status
+from engineroom import ActorRef, Status
 
 from .. import services
 from ..models import Inspection
@@ -19,9 +18,6 @@ class OperationTests(People, TestCase):
     def setUp(self):
         self.create_people()
         self.lift = self.work_order("Lift", self.technician)
-
-    def context(self, actor, workspace=None):
-        return Context(actor=actor, workspace=workspace or self.north)
 
     def inspect(self, exposure, actor, order, workspace=None, **options):
         return exposure.execute(
@@ -40,7 +36,8 @@ class OperationTests(People, TestCase):
         for actor, workspace in [
             (self.outsider, self.north),
             (self.outsider, self.south),
-            (AnonymousUser(), self.north),
+            (ActorRef("robot", "inspections", str(self.supervisor.pk)), self.north),
+            (ActorRef("user", "elsewhere", str(self.supervisor.pk)), self.north),
         ]:
             ctx = self.context(actor, workspace)
             for exposure in [staff, contractor, technician]:
@@ -102,8 +99,7 @@ class OperationTests(People, TestCase):
         ctx = self.context(self.technician)
         offered = technician.get(ctx, self.lift.pk)
         assign(
-            actor=self.dispatcher,
-            workspace=self.north,
+            context=self.context(self.dispatcher),
             work_order=self.lift,
             expected_revision=1,
             assignee=self.other_technician,
@@ -125,8 +121,7 @@ class OperationTests(People, TestCase):
         def reassign_first(*args):
             with mock.patch.object(services, "lock", lock):
                 assign(
-                    actor=self.dispatcher,
-                    workspace=self.north,
+                    context=self.context(self.dispatcher),
                     work_order=self.lift,
                     expected_revision=1,
                     assignee=self.other_technician,

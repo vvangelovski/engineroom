@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 
-from engineroom import Engine, ModelResource, operation
+from engineroom import ActorRef, CallContext, Engine, ModelResource, operation
 
 from .models import Ticket
 
@@ -33,8 +33,14 @@ class CloseInput(forms.Form):
         return data
 
 
-def may_close(actor, ticket):
-    return ticket.owner == actor and ticket.state == "open"
+def person(name, workspace="red", **options):
+    actor = ActorRef(kind="person", issuer="tests", key=name)
+    options = {"correlation_id": f"call-by-{name}", **options}
+    return CallContext(actor=actor, workspace=workspace, **options)
+
+
+def may_close(ctx, ticket):
+    return ticket.owner == ctx.actor.key and ticket.state == "open"
 
 
 @transaction.atomic
@@ -90,7 +96,7 @@ class Tickets(ModelResource):
 
 
 def mine(ctx):
-    return Q(owner=ctx.actor)
+    return Q(owner=ctx.actor.key)
 
 
 def build(resource_class=Tickets, **options):
@@ -100,6 +106,7 @@ def build(resource_class=Tickets, **options):
         **{
             "name": "desk",
             "resource": "tickets",
+            "actors": ("person",),
             "fields": ("id", "title", "queue_name", "state"),
             "operations": ("close",),
             "filters": ("state",),

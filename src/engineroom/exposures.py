@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
@@ -12,6 +13,8 @@ from django.db.models import Q
 from .forms import describe_form
 from .outcomes import Outcome, Status
 from .resources import ModelResource, get_column
+
+logger = logging.getLogger("engineroom")
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,8 @@ class Exposure:
 
     name: str
     resource: ModelResource
+    actors: tuple
+    delegated: bool
     fields: tuple
     operations: dict  # {key: {version: Operation}}
     filters: tuple
@@ -109,7 +114,22 @@ class Exposure:
 
         What the operation returns isn't passed on. The outcome has the record instead, with
         the fields that are exposed.
+
+        Every decision goes to the log "engineroom", without the data.
         """
+        decision = "crashed"
+        try:
+            outcome = self._execute(
+                ctx, record_id, operation, version, expected_revision, data
+            )
+            decision = outcome.status.value
+        finally:
+            self._log(ctx, record_id, operation, version, decision)
+        return outcome
+
+    def _execute(self, ctx, record_id, operation, version, expected_revision, data):
+        if not self._takes(ctx):
+            return Outcome(Status.UNAVAILABLE)
         versions = self.operations.get(operation)
         if versions is None:
             return Outcome(Status.UNAVAILABLE)
@@ -127,7 +147,7 @@ class Exposure:
         current = self._get_revision(record)
         if current is not None and expected_revision != current:
             return Outcome(Status.CONFLICT)
-        if not operation.allowed(ctx.actor, record):
+        if not operation.allowed(ctx, record):
             return Outcome(Status.FORBIDDEN)
 
         data = {} if data is None else data
@@ -166,7 +186,38 @@ class Exposure:
             raise
         return Outcome(Status.OK, record=self.get(ctx, record_id))
 
+    def _log(self, ctx, record_id, operation, version, decision):
+        # The caller can have made up these three.
+        name = shorten(f"{self.resource.key}.{operation}")
+        target, version = shorten(record_id), shorten(version)
+        logger.info(
+            "%s version %s of %s by %s for %s: %s",
+            name,
+            version,
+            target,
+            ctx.actor,
+            ctx.on_behalf_of or "themselves",
+            decision,
+            extra={
+                "actor": ctx.actor,
+                "on_behalf_of": ctx.on_behalf_of,
+                "grant_id": ctx.grant_id,
+                "workspace": ctx.workspace,
+                "correlation_id": ctx.correlation_id,
+                "exposure": self.name,
+                "operation": name,
+                "version": version,
+                "target": target,
+                "decision": decision,
+            },
+        )
+
+    def _takes(self, ctx):
+        return ctx.actor.kind in self.actors and ctx.is_delegated == self.delegated
+
     def _records(self, ctx):
+        if not self._takes(ctx):
+            return self.resource.model._default_manager.none()
         restriction = self.restrict(ctx) if self.restrict else Q()
         return self.resource.scope(ctx).filter(restriction)
 
@@ -212,7 +263,7 @@ class Exposure:
         return [
             operation
             for operation in self._current_operations()
-            if operation.allowed(ctx.actor, record)
+            if operation.allowed(ctx, record)
         ]
 
     def _get_form(self, ctx, operation, record, data=None):
@@ -238,6 +289,11 @@ class Exposure:
             fields={name: getattr(record, name) for name in self.fields},
             operations=tuple(operations),
         )
+
+
+def shorten(value):
+    """One line of at most 100 characters, for the log."""
+    return "".join(c if c.isprintable() else "?" for c in str(value)[:100])
 
 
 def add_errors(form, error):

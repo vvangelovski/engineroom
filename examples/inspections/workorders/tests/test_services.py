@@ -1,6 +1,5 @@
 """The business by itself: nothing here knows of Engineroom or of a request."""
 
-from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -16,8 +15,7 @@ class ServiceTests(People, TestCase):
 
     def inspect(self, actor=None, order=None, revision=1, workspace=None, **values):
         return record_inspection(
-            actor=actor or self.contractor,
-            workspace=workspace or self.north,
+            context=self.context(actor or self.contractor, workspace),
             work_order=order or self.order,
             expected_revision=revision,
             **{"result": "pass", **values},
@@ -25,8 +23,7 @@ class ServiceTests(People, TestCase):
 
     def assign(self, assignee, revision=1, actor=None):
         assign(
-            actor=actor or self.dispatcher,
-            workspace=self.north,
+            context=self.context(actor or self.dispatcher),
             work_order=self.order,
             expected_revision=revision,
             assignee=assignee,
@@ -34,8 +31,7 @@ class ServiceTests(People, TestCase):
 
     def review(self, approve, revision=2, actor=None):
         review(
-            actor=actor or self.supervisor,
-            workspace=self.north,
+            context=self.context(actor or self.supervisor),
             work_order=self.order,
             expected_revision=revision,
             approve=approve,
@@ -65,7 +61,7 @@ class ServiceTests(People, TestCase):
 
     def test_who_can_not(self):
         self.assertRefused(PermissionDenied, actor=self.dispatcher)
-        for actor in [self.technician, self.outsider, AnonymousUser()]:
+        for actor in [self.technician, self.outsider]:
             with self.subTest(actor):
                 self.assertRefused(WorkOrder.DoesNotExist, actor=actor)
         self.assertRefused(WorkOrder.DoesNotExist, workspace=self.south)
@@ -76,6 +72,7 @@ class ServiceTests(People, TestCase):
 
     def test_someone_whose_account_is_off(self):
         self.contractor.is_active = False
+        self.contractor.save()
         self.assertRefused(WorkOrder.DoesNotExist)
 
     def test_the_input_is_checked_without_the_form(self):

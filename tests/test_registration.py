@@ -101,7 +101,13 @@ class ExposeTests(SimpleTestCase):
     def test_two_exposures_with_one_name(self):
         engine = Engine()
         engine.register(Tickets)
-        options = {"resource": "tickets", "fields": ("id",)}
+        options = {"resource": "tickets", "actors": ("person",), "fields": ("id",)}
         engine.expose(name="desk", **options)
         with self.assertRaisesMessage(ImproperlyConfigured, "'desk'"):
             engine.expose(name="desk", **options)
+
+    def test_actors_that_lost_their_comma(self):
+        self.refuse("tuple", actors=("person"))
+
+    def test_nobody(self):
+        self.refuse("actors", actors=())

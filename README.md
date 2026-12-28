@@ -6,7 +6,7 @@ go wrong. Every interface of the project asks the same definition, whether it's 
 **This is a prototype.** Names and behavior will change, and it isn't on PyPI.
 
 ```python
-from engineroom import Context, Engine, ModelResource, operation
+from engineroom import ActorRef, CallContext, Engine, ModelResource, operation
 
 engine = Engine()
 
@@ -19,33 +19,39 @@ class Jobs(ModelResource):
     revision_field = "revision"
 
     def scope(self, ctx):
-        return WorkOrder.objects.visible_to(ctx.actor, ctx.workspace)
+        return WorkOrder.objects.visible_to(ctx)
 
     @operation(key="inspect", version=1, form=InspectionInput,
                allowed=may_inspect, conflict=StaleWorkOrder)
     def inspect(self, ctx, job, values):
-        return record_inspection(actor=ctx.actor, workspace=ctx.workspace, work_order=job,
+        return record_inspection(context=ctx, work_order=job,
                                  expected_revision=ctx.expected_revision, **values)
 
 
 # Registering publishes nothing. This does, for one interface.
 contractor = engine.expose(
-    name="contractor", resource="jobs",
+    name="contractor", resource="jobs", actors=("user",),
     fields=("asset_label", "due_at"), operations=("inspect",),
-    restrict=lambda ctx: Q(assigned_to=ctx.actor.pk),
+    restrict=lambda ctx: Q(assigned_to=ctx.actor.key),
 )
 ```
 
 ```python
-ctx = Context(actor=request.user, workspace=workspace)
+# After the project has found out who that is.
+ctx = CallContext(actor=ActorRef("user", "my-site", str(request.user.pk)),
+                  workspace="north", correlation_id=request_id)
 job = contractor.get(ctx, pk)       # its fields, its revision, and what this user can do
 outcome = contractor.execute(ctx, pk, operation="inspect", version=1,
                              expected_revision="17", data={"result": "pass"})
 outcome.status                      # ok, invalid, unavailable, forbidden, conflict…
 ```
 
-The model, queryset, policy, form and service are ordinary Django, and work without Engineroom. The service
-checks everything itself, because Engineroom's answer can be old by the time something is saved.
+The model, queryset, policy, form and service are ordinary Django. The service checks everything itself, because
+Engineroom's answer can be old by the time something is saved.
+
+An actor doesn't have to be a user. It can be a partner's system or a device, with permissions of its own, or a
+system that acts for a user who has granted that. An exposure names the kinds that it's for, and anyone else finds
+nothing there. Engineroom doesn't sign anybody in, and stores no identities or grants: the project does.
 
 ## Try it
 

@@ -1,28 +1,53 @@
 """
-Who can do what with a work order that they can see: it has to come from ``visible_to()``.
-Interfaces ask before they show a button, and the services ask again before they write.
+Who can do what with a work order or asset that they can see: it has to come from
+``visible_to()`` with the same context. Interfaces ask before they show a button, and the
+services ask again before they write.
 """
 
-from .models import Membership, WorkOrder
+from .identities import user_key
+from .models import Grant, Membership, WorkOrder
 
 Role = Membership.Role
 Status = WorkOrder.Status
+OFFICE = [Role.DISPATCHER, Role.SUPERVISOR]
 
 
-def may_inspect(actor, work_order):
-    is_theirs = work_order.assigned_to_id == actor.pk
-    return work_order.status == Status.OPEN and (
-        is_theirs or work_order.actor_role == Role.SUPERVISOR
+def may_inspect(context, work_order):
+    user = user_key(context.actor)
+    return (
+        user is not None
+        and work_order.status == Status.OPEN
+        and (
+            work_order.assigned_to_id == user
+            or work_order.actor_role == Role.SUPERVISOR
+        )
     )
 
 
-def may_assign(actor, work_order):
-    office = [Role.DISPATCHER, Role.SUPERVISOR]
-    return work_order.status == Status.OPEN and work_order.actor_role in office
+def may_assign(context, work_order):
+    return work_order.status == Status.OPEN and work_order.actor_role in OFFICE
 
 
-def may_review(actor, work_order):
+def may_review(context, work_order):
     return (
         work_order.status == Status.AWAITING_REVIEW
         and work_order.actor_role == Role.SUPERVISOR
     )
+
+
+def may_request_service(context, asset):
+    """Only a client, for someone in the office who has granted it exactly this."""
+    if not context.on_behalf_of:
+        return False
+    grant = Grant.objects.live(context).first()
+    represented = Membership.objects.of(context.on_behalf_of, context.workspace)
+    return (
+        grant is not None
+        and "request_service" in grant.operations
+        and represented.filter(role__in=OFFICE).exists()
+    )
+
+
+def may_report_fault(context, asset):
+    """``visible_to()`` gives a device only the asset that it's on."""
+    return context.actor.kind == "device" and not context.on_behalf_of

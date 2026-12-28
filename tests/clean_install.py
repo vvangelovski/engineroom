@@ -36,12 +36,12 @@ class Tickets(ModelResource):
     def scope(self, ctx):
         return Ticket.objects.filter(title__startswith=ctx.workspace)
 
-    @operation(key="close", version=1, allowed=lambda actor, ticket: ticket.open)
+    @operation(key="close", version=1, allowed=lambda ctx, ticket: ticket.open)
     def close(self, ctx, ticket, values):
         Ticket.objects.filter(pk=ticket.pk).update(open=False)
 
 desk = engine.expose(
-    name="desk", resource="tickets", fields=("title", "open"), operations=("close",)
+    name="desk", resource="tickets", actors=("person",), fields=("title", "open"), operations=("close",)
 )
 """
 
@@ -54,7 +54,9 @@ from desk.operations import desk
 
 call_command("migrate", verbosity=0)
 Ticket.objects.create(title="red 1"); Ticket.objects.create(title="blue 1")
-red = engineroom.Context(actor="ana", workspace="red")
+red = engineroom.CallContext(
+    actor=engineroom.ActorRef("person", "desk", "ana"), workspace="red", correlation_id="1"
+)
 (record,) = desk.list(red)
 assert record.fields == {"title": "red 1", "open": True}, record
 outcome = desk.execute(red, record.id, operation="close", version=1)

@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from django.db import connection, transaction
 from django.test import TransactionTestCase
 
-from engineroom import Context, Status
+from engineroom import Status
 
 from ..models import Inspection, WorkOrder
 from ..operations import contractor, staff
@@ -36,7 +36,7 @@ class RaceTests(People, TransactionTestCase):
 
     def inspect(self, exposure, actor):
         return exposure.execute(
-            Context(actor=actor, workspace=self.north),
+            self.context(actor),
             self.order.pk,
             operation="inspect",
             version=1,
@@ -72,8 +72,7 @@ class RaceTests(People, TransactionTestCase):
 
     def assign(self, assignee):
         assign(
-            actor=self.dispatcher,
-            workspace=self.north,
+            context=self.context(self.dispatcher),
             work_order=self.order,
             expected_revision=1,
             assignee=assignee,
