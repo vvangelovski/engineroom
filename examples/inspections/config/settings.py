@@ -14,6 +14,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "workorders",
+    "explorer",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -69,3 +70,6 @@ LOGOUT_REDIRECT_URL = "home"
 
 # Finds out which client is calling. The example's own, with tokens for trying it out.
 PARTNER_CREDENTIALS = "workorders.credentials.read_token"
+
+# For explore_operations, where a name is enough to be someone. Never on a server.
+EXPLORER_DEMO = True

@@ -1,0 +1,51 @@
+{
+  "about": "With one job",
+  "message": {
+    "format": 1,
+    "action": "list",
+    "resource": "jobs",
+    "page": 1
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "resource": {
+      "key": "jobs",
+      "label": "Your jobs"
+    },
+    "fields": [
+      {
+        "key": "asset_label",
+        "label": "Asset"
+      },
+      {
+        "key": "due_at",
+        "label": "Due"
+      },
+      {
+        "key": "status_label",
+        "label": "Status"
+      }
+    ],
+    "records": [
+      {
+        "id": "9001",
+        "revision": "1",
+        "values": {
+          "asset_label": "Lift",
+          "due_at": "2027-01-05T09:00:00+00:00",
+          "status_label": "Open"
+        },
+        "operations": [
+          {
+            "key": "inspect",
+            "version": 1,
+            "label": "Record an inspection"
+          }
+        ]
+      }
+    ],
+    "page": 1,
+    "pages": 1
+  }
+}

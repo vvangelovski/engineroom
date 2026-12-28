@@ -1,0 +1,36 @@
+{
+  "about": "One text, and no revision",
+  "message": {
+    "format": 1,
+    "action": "get",
+    "resource": "service",
+    "id": "9002"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "record": {
+      "id": "9002",
+      "revision": null,
+      "values": {
+        "label": "Pump"
+      },
+      "operations": [
+        {
+          "key": "request_service",
+          "version": 1,
+          "inputs": [
+            {
+              "key": "summary",
+              "type": "text",
+              "label": "Summary",
+              "required": true,
+              "max_length": 200
+            }
+          ],
+          "label": "Request service"
+        }
+      ]
+    }
+  }
+}

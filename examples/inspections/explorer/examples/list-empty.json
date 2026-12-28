@@ -1,0 +1,34 @@
+{
+  "about": "A technician without jobs",
+  "message": {
+    "format": 1,
+    "action": "list",
+    "resource": "jobs",
+    "page": 1
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "resource": {
+      "key": "jobs",
+      "label": "Your jobs"
+    },
+    "fields": [
+      {
+        "key": "asset_label",
+        "label": "Asset"
+      },
+      {
+        "key": "due_at",
+        "label": "Due"
+      },
+      {
+        "key": "status_label",
+        "label": "Status"
+      }
+    ],
+    "records": [],
+    "page": 1,
+    "pages": 1
+  }
+}

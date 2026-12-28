@@ -1,0 +1,31 @@
+{
+  "about": "Saved",
+  "message": {
+    "format": 1,
+    "action": "execute",
+    "answers": {
+      "result": "repair",
+      "notes": "New belt"
+    },
+    "resource": "jobs",
+    "id": "9001",
+    "operation": "inspect",
+    "version": 1,
+    "revision": "1",
+    "command_id": "execute"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "result": [
+      {
+        "label": "Inspection",
+        "value": "1"
+      },
+      {
+        "label": "Result",
+        "value": "Needs repair"
+      }
+    ]
+  }
+}

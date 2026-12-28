@@ -1,0 +1,17 @@
+{
+  "about": "What a technician can find",
+  "message": {
+    "format": 1,
+    "action": "discover"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "resources": [
+      {
+        "key": "jobs",
+        "label": "Your jobs"
+      }
+    ]
+  }
+}

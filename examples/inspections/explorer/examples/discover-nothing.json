@@ -1,0 +1,12 @@
+{
+  "about": "Someone who works elsewhere",
+  "message": {
+    "format": 1,
+    "action": "discover"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "resources": []
+  }
+}

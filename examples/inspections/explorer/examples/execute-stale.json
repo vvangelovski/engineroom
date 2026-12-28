@@ -1,0 +1,22 @@
+{
+  "about": "The job has changed since",
+  "message": {
+    "format": 1,
+    "action": "execute",
+    "revision": "0",
+    "answers": {
+      "result": "repair",
+      "notes": "New belt"
+    },
+    "resource": "jobs",
+    "id": "9001",
+    "operation": "inspect",
+    "version": 1,
+    "command_id": "execute-stale"
+  },
+  "answer": {
+    "format": 1,
+    "status": "refused",
+    "code": "stale"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "about": "Saved, with a receipt for this command_id",
+  "message": {
+    "format": 1,
+    "action": "execute",
+    "resource": "service",
+    "id": "9002",
+    "operation": "request_service",
+    "revision": null,
+    "answers": {
+      "summary": "It leaks"
+    },
+    "version": 1,
+    "command_id": "service-execute"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "result": [
+      {
+        "label": "Request",
+        "value": "1"
+      },
+      {
+        "label": "Received",
+        "value": "2026-12-28T12:00:00+00:00"
+      }
+    ]
+  }
+}

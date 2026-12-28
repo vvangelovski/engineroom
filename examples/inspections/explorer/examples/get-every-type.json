@@ -1,0 +1,104 @@
+{
+  "about": "Every type of input. The second operation is only in the tests",
+  "message": {
+    "format": 1,
+    "action": "get",
+    "resource": "jobs",
+    "id": "9001"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "record": {
+      "id": "9001",
+      "revision": "1",
+      "values": {
+        "asset_label": "Lift",
+        "due_at": "2027-01-05T09:00:00+00:00",
+        "status_label": "Open"
+      },
+      "operations": [
+        {
+          "key": "inspect",
+          "version": 1,
+          "inputs": [
+            {
+              "key": "result",
+              "type": "choice",
+              "label": "Result",
+              "required": true,
+              "choices": [
+                {
+                  "value": "pass",
+                  "label": "Pass"
+                },
+                {
+                  "value": "repair",
+                  "label": "Needs repair"
+                }
+              ]
+            },
+            {
+              "key": "notes",
+              "type": "text",
+              "label": "Notes",
+              "required": false,
+              "max_length": 1000
+            }
+          ],
+          "label": "Record an inspection"
+        },
+        {
+          "key": "log_visit",
+          "version": 1,
+          "inputs": [
+            {
+              "key": "hours",
+              "type": "integer",
+              "label": "Hours spent",
+              "required": true,
+              "max_value": 12,
+              "min_value": 0
+            },
+            {
+              "key": "finished",
+              "type": "boolean",
+              "label": "Finished",
+              "required": false
+            },
+            {
+              "key": "next_visit",
+              "type": "date",
+              "label": "Next visit",
+              "required": false
+            },
+            {
+              "key": "parts",
+              "type": "choice",
+              "label": "Parts",
+              "required": false,
+              "choices": [
+                {
+                  "value": "0",
+                  "label": "None"
+                },
+                {
+                  "value": "belt",
+                  "label": "Belt"
+                }
+              ]
+            },
+            {
+              "key": "remark",
+              "type": "text",
+              "label": "Remark",
+              "required": false,
+              "max_length": 20
+            }
+          ],
+          "label": "Log visit"
+        }
+      ]
+    }
+  }
+}
