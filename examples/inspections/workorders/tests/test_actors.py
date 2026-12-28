@@ -139,7 +139,7 @@ class DelegatedTests(ActorTests):
     def setUp(self):
         super().setUp()
         self.given = self.grant(self.acme, self.supervisor, self.boiler)
-        self.ctx = self.context(self.acme, grant=self.given)
+        self.ctx = self.command(self.acme, grant=self.given)
 
     def request(self, ctx=None, asset=None):
         return partner_requests.execute(
@@ -181,8 +181,8 @@ class DelegatedTests(ActorTests):
         self.assertEqual(logs.records[0].on_behalf_of, self.ref(self.supervisor))
 
     def test_neither_of_them_alone(self):
-        self.assertRefused(self.context(self.acme))
-        self.assertRefused(self.context(self.supervisor))
+        self.assertRefused(self.command(self.acme))
+        self.assertRefused(self.command(self.supervisor))
 
     def test_other_equipment_than_in_the_grant(self):
         # Both the client and the user can see it.
@@ -197,19 +197,19 @@ class DelegatedTests(ActorTests):
 
     def test_a_user_who_may_not_ask_for_it(self):
         grant = self.grant(self.acme, self.technician, self.boiler)
-        self.assertRefused(self.context(self.acme, grant=grant))
+        self.assertRefused(self.command(self.acme, grant=grant))
 
     def test_a_grant_for_something_else(self):
         grant = self.grant(
             self.acme, self.supervisor, self.boiler, operations=["read_status"]
         )
-        self.assertRefused(self.context(self.acme, grant=grant))
+        self.assertRefused(self.command(self.acme, grant=grant))
 
     def test_a_grant_of_someone_else(self):
         other = self.client_of(self.boiler, key="other")
-        self.assertRefused(self.context(other, grant=self.given))
+        self.assertRefused(self.command(other, grant=self.given))
         self.assertRefused(
-            self.context(
+            self.command(
                 self.acme, grant=self.given, on_behalf_of=self.ref(self.dispatcher)
             )
         )
@@ -227,15 +227,15 @@ class DelegatedTests(ActorTests):
         )
         self.given.assets.add(self.crane)
         self.assertRefused(
-            self.context(self.acme, self.south, grant=self.given), self.crane
+            self.command(self.acme, workspace=self.south, grant=self.given), self.crane
         )
 
     def test_a_grant_that_has_expired(self):
         grant = self.grant(self.acme, self.supervisor, self.boiler, days=-1)
         self.assertIsNone(
-            partner_requests.describe(self.context(self.acme, grant=grant))
+            partner_requests.describe(self.command(self.acme, grant=grant))
         )
-        self.assertRefused(self.context(self.acme, grant=grant))
+        self.assertRefused(self.command(self.acme, grant=grant))
 
     def test_what_changes_after_the_offer(self):
         def revoke():
@@ -288,7 +288,7 @@ class DeviceTests(ActorTests):
     def setUp(self):
         super().setUp()
         self.device = self.device_on(self.boiler, "sensor-a")
-        self.ctx = self.context(self.device)
+        self.ctx = self.command(self.device, "report_fault")
 
     def report(self, ctx=None, asset=None, **data):
         return faults.execute(
@@ -328,7 +328,7 @@ class DeviceTests(ActorTests):
             ActorRef("api_client", "workshop", "sensor-a"),
         ]:
             with self.subTest(ref):
-                outcome = self.report(self.context(ref))
+                outcome = self.report(self.command(ref, "report_fault"))
                 self.assertEqual(outcome.status, Status.UNAVAILABLE)
         self.assertNoRequests()
 

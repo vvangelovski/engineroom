@@ -6,7 +6,7 @@ from engineroom import Engine, ModelResource, operation
 
 from .forms import FaultInput, InspectionInput, ServiceInput
 from .identities import user_key
-from .maintenance import report_fault, request_service
+from .maintenance import CommandReused, report_fault, request_service
 from .models import Asset, WorkOrder
 from .policies import may_inspect, may_report_fault, may_request_service
 from .services import StaleWorkOrder, record_inspection
@@ -61,12 +61,22 @@ class Assets(ModelResource):
         return Asset.objects.visible_to(ctx)
 
     @operation(
-        key="request_service", version=1, form=ServiceInput, allowed=may_request_service
+        key="request_service",
+        version=1,
+        form=ServiceInput,
+        allowed=may_request_service,
+        conflict=CommandReused,
     )
     def request_service(self, ctx, asset, values):
         return request_service(context=ctx, asset=asset, **values)
 
-    @operation(key="report_fault", version=1, form=FaultInput, allowed=may_report_fault)
+    @operation(
+        key="report_fault",
+        version=1,
+        form=FaultInput,
+        allowed=may_report_fault,
+        conflict=CommandReused,
+    )
     def report_fault(self, ctx, asset, values):
         return report_fault(context=ctx, asset=asset, **values)
 

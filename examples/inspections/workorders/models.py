@@ -125,6 +125,7 @@ class ContractQuerySet(models.QuerySet):
             client__issuer=actor.issuer,
             client__key=actor.key,
             client__is_active=True,
+            is_active=True,
         )
 
 
@@ -134,6 +135,7 @@ class Contract(models.Model):
     client = models.ForeignKey(ApiClient, on_delete=models.CASCADE)
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     assets = models.ManyToManyField(Asset, blank=True)
+    is_active = models.BooleanField(default=True)
 
     objects = ContractQuerySet.as_manager()
 
@@ -159,8 +161,8 @@ class Device(models.Model):
 
 
 class GrantQuerySet(models.QuerySet):
-    def live(self, context):
-        """The grant that this call names, if it's for exactly these two, here and now."""
+    def named(self, context):
+        """The grant that this call names, if it's for exactly these two, here."""
         user = user_key(context.on_behalf_of)
         if user is None or context.actor.kind != "api_client":
             return self.none()
@@ -173,8 +175,13 @@ class GrantQuerySet(models.QuerySet):
             workspace__slug=context.workspace,
             client__issuer=context.actor.issuer,
             client__key=context.actor.key,
-            client__is_active=True,
             user=user,
+        )
+
+    def live(self, context):
+        """The same, if it's still good."""
+        return self.named(context).filter(
+            client__is_active=True,
             user__is_active=True,
             revoked_at=None,
             expires_at__gt=timezone.now(),
@@ -210,13 +217,120 @@ class MaintenanceRequest(models.Model):
     reason = models.CharField(max_length=200)
     # Each is {"kind": …, "issuer": …, "key": …}.
     requested_by = models.JSONField()
-    requested_for = models.JSONField(null=True)
+    requested_for = models.JSONField(null=True, blank=True)
     grant_id = models.CharField(max_length=100, blank=True)
     correlation_id = models.CharField(max_length=100)
     created_at = models.DateTimeField(auto_now_add=True)
+    # What a device reported, or nothing for a request by a person.
+    fault_code = models.CharField(max_length=40, blank=True)
+    # When it was fixed, by whom and how. It's never opened again: a new fault is a new one.
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.JSONField(null=True, blank=True)
+    resolution = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["asset", "fault_code"],
+                condition=Q(resolved_at=None) & ~Q(fault_code=""),
+                name="one_open_request_per_fault",
+            )
+        ]
 
     def __str__(self):
         return f"{self.asset}: {self.reason}"
+
+    def clean(self):
+        if self.resolved_at and not self.resolution:
+            raise ValidationError(
+                {"resolution": ValidationError("Say how.", code="required")}
+            )
+
+
+class ReceiptQuerySet(models.QuerySet):
+    def of(self, context):
+        """The one for this command, if it was done before."""
+        return self.filter(
+            workspace__slug=context.workspace, **self.model.identity(context)
+        )
+
+
+class Receipt(models.Model):
+    """
+    Proof that a command was done, saved together with what it did. The answer to the caller
+    is made of this row and nothing else, so it stays the same when the asset changes.
+
+    What was refused has no receipt. Deleting one lets the same command in again.
+    """
+
+    class Effect(models.TextChoices):
+        OPENED = "opened", "Opened the request"
+        ADDED = "added", "Added to the open request"
+        LATE = "late", "Seen before the request was resolved"
+
+    # Whose command it is. The credentials and the grant aren't here, since both can be
+    # replaced between two attempts.
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    actor_kind = models.CharField(max_length=100)
+    actor_issuer = models.CharField(max_length=100)
+    actor_key = models.CharField(max_length=100)
+    # Empty for a direct call. With null, a constraint would let the same one in twice.
+    for_kind = models.CharField(max_length=100, blank=True)
+    for_issuer = models.CharField(max_length=100, blank=True)
+    for_key = models.CharField(max_length=100, blank=True)
+    command_id = models.CharField(max_length=100)
+    # What they wanted
+    operation = models.CharField(max_length=100)
+    version = models.PositiveIntegerField()
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT)
+    payload = models.JSONField()
+    # What came of it
+    request = models.ForeignKey(
+        MaintenanceRequest, on_delete=models.PROTECT, related_name="receipts"
+    )
+    effect = models.CharField(max_length=10, choices=Effect)
+    observed_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField()
+    correlation_id = models.CharField(max_length=100)
+
+    objects = ReceiptQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "workspace",
+                    "actor_kind",
+                    "actor_issuer",
+                    "actor_key",
+                    "for_kind",
+                    "for_issuer",
+                    "for_key",
+                    "command_id",
+                ],
+                name="one_receipt_per_command",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.command_id} by {self.actor_key}"
+
+    @staticmethod
+    def identity(context):
+        actor, represented = context.actor, context.on_behalf_of
+        return {
+            "actor_kind": actor.kind,
+            "actor_issuer": actor.issuer,
+            "actor_key": actor.key,
+            "for_kind": represented.kind if represented else "",
+            "for_issuer": represented.issuer if represented else "",
+            "for_key": represented.key if represented else "",
+            "command_id": context.command.id,
+        }
+
+    @property
+    def intent(self):
+        return (self.operation, self.version, self.asset_id, self.payload)
 
 
 class WorkOrderQuerySet(models.QuerySet):

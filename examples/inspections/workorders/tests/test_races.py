@@ -4,11 +4,10 @@ write at a time and has no row locks, so only PostgreSQL says something about th
 """
 
 import threading
-import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, transaction
+from django.db import connection
 from django.test import TransactionTestCase
 
 from engineroom import Status
@@ -17,20 +16,11 @@ from ..models import Inspection, WorkOrder
 from ..operations import contractor, staff
 from ..services import assign
 from .base import People
-
-
-def in_thread(function, *args):
-    def run():
-        try:
-            return function(*args)
-        finally:
-            connection.close()
-
-    return run
+from .races import Races, in_thread
 
 
 @unittest.skipUnless(connection.vendor == "postgresql", "Needs PostgreSQL")
-class RaceTests(People, TransactionTestCase):
+class RaceTests(People, Races, TransactionTestCase):
     def setUp(self):
         self.create_people()
 
@@ -43,28 +33,6 @@ class RaceTests(People, TransactionTestCase):
             expected_revision="1",
             data={"result": "pass"},
         )
-
-    def race(self, first, second, *args):
-        """
-        ``first`` changes the work order in an open transaction. ``second`` starts, reads what
-        it was, and waits at the lock. Only then does the first one commit.
-        """
-        with ThreadPoolExecutor(1) as pool:
-            with transaction.atomic():
-                first()
-                result = pool.submit(in_thread(second, *args))
-                self.wait_for_a_lock()
-            return result.result(timeout=10)
-
-    def wait_for_a_lock(self):
-        deadline = time.monotonic() + 10
-        with connection.cursor() as cursor:
-            while time.monotonic() < deadline:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                if cursor.fetchone()[0]:
-                    return
-                time.sleep(0.02)
-        self.fail("The second one doesn't wait for the first.")
 
     def assertOrder(self, *, inspections, revision):
         self.assertEqual(Inspection.objects.count(), inspections)

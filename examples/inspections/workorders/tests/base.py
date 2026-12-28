@@ -1,3 +1,4 @@
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
@@ -5,6 +6,7 @@ from django.utils import timezone
 
 from engineroom import ActorRef, CallContext
 
+from ..commands import Command, CommandContext
 from ..identities import registered_ref, user_ref
 from ..models import (
     ApiClient,
@@ -16,6 +18,8 @@ from ..models import (
     WorkOrder,
     Workspace,
 )
+
+NOON = datetime(2026, 12, 28, 12, tzinfo=UTC)
 
 
 class People:
@@ -84,6 +88,21 @@ class People:
             actor=self.ref(actor),
             workspace=(workspace or self.north).slug,
             **{"correlation_id": "call-1", **options},
+        )
+
+    def command(self, actor, operation="request_service", command_id=None, **options):
+        """The same, for something that leaves a receipt."""
+        ctx = self.context(actor, **options)
+        command = Command(
+            id=command_id or str(uuid.uuid4()),
+            operation=operation,
+            version=1,
+            received_at=NOON,
+            observed_at=NOON,
+        )
+        return CommandContext(
+            **{name: getattr(ctx, name) for name in ctx.__dataclass_fields__},
+            command=command,
         )
 
     def ref(self, actor):

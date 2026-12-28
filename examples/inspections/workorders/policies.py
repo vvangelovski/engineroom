@@ -51,3 +51,8 @@ def may_request_service(context, asset):
 def may_report_fault(context, asset):
     """``visible_to()`` gives a device only the asset that it's on."""
     return context.actor.kind == "device" and not context.on_behalf_of
+
+
+def may_resolve(context, asset):
+    office = Membership.objects.of(context.actor, context.workspace)
+    return not context.on_behalf_of and office.filter(role__in=OFFICE).exists()
