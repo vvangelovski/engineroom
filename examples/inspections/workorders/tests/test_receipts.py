@@ -6,6 +6,7 @@ from unittest import mock
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models.signals import post_save
 from django.test import TestCase
 
 from engineroom import Status
@@ -14,7 +15,6 @@ from ..access import change_assets, revoke_grant
 from ..maintenance import CommandReused, report_fault, request_service, resolve_request
 from ..models import Asset, MaintenanceRequest, Receipt
 from ..operations import faults, partner_requests
-from ..receipts import submit
 from .base import NOON, People
 
 
@@ -139,21 +139,35 @@ class AtomicTests(ReceiptTests):
         self.fault()
         self.assertSaved(2)
 
-    def test_nothing_is_left_when_the_answer_fails(self):
+    def test_nothing_is_left_when_it_fails_after_saving(self):
+        """Both rows are in the database, and the transaction isn't done yet."""
+
+        def fail(**options):
+            self.assertSaved(1)
+            raise RuntimeError
+
         ctx = self.command(self.device, "report_fault")
-        # First the service looks for a receipt, and in the end submit() does.
-        looking = [Receipt.objects.none(), RuntimeError]
-        with (
-            mock.patch.object(Receipt.objects, "of", side_effect=looking),
-            self.assertRaises(RuntimeError),
-        ):
-            submit(faults, ctx, self.boiler.pk, {"fault_code": "jam"})
+        post_save.connect(fail, sender=Receipt)
+        try:
+            with self.assertRaises(RuntimeError):
+                self.submit(faults, ctx, self.boiler.pk, {"fault_code": "jam"})
+        finally:
+            post_save.disconnect(fail, sender=Receipt)
+        self.assertSaved(0)
+
+    def test_nothing_is_left_when_the_transaction_of_the_caller_fails(self):
+        ctx = self.command(self.device, "report_fault")
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            outcome = self.submit(faults, ctx, self.boiler.pk, {"fault_code": "jam"})
+            self.assertTrue(outcome.ok)
+            self.assertSaved(1)
+            raise RuntimeError
         self.assertSaved(0)
 
     def test_a_refusal_leaves_no_receipt(self):
         ctx = self.command(self.acme, command_id="c-1", grant=self.given)
-        outcome, receipt = submit(partner_requests, ctx, self.boiler.pk, {})
-        self.assertEqual((outcome.status, receipt), (Status.INVALID, None))
+        outcome = self.submit(partner_requests, ctx, self.boiler.pk, {})
+        self.assertEqual((outcome.status, outcome.result), (Status.INVALID, None))
         self.assertSaved(0)
         # The id is still free for the corrected one.
         self.request()
@@ -181,10 +195,10 @@ class AccessTests(ReceiptTests):
                 with self.assertRaises((Asset.DoesNotExist, PermissionDenied)):
                     self.request()
                 ctx = self.command(self.acme, command_id="c-1", grant=self.given)
-                outcome, receipt = submit(
+                outcome = self.submit(
                     partner_requests, ctx, self.boiler.pk, {"summary": "It leaks"}
                 )
-                self.assertIsNone(receipt)
+                self.assertIsNone(outcome.result)
                 self.assertIsNone(outcome.record)
                 self.assertIn(outcome.status, [Status.UNAVAILABLE, Status.FORBIDDEN])
                 transaction.set_rollback(True)

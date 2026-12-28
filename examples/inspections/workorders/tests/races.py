@@ -17,16 +17,19 @@ def in_thread(function, *args):
 
 
 class Races:
-    def race(self, first, second, *args):
+    def race(self, first, second, *args, meanwhile=None):
         """
         ``first`` changes something in an open transaction. ``second`` starts, reads what it
-        was, and waits at the lock. Only then does the first one commit.
+        was, and waits at the lock. Only then does the first one commit. ``meanwhile`` is
+        called while the second one waits.
         """
         with ThreadPoolExecutor(1) as pool:
             with transaction.atomic():
                 first()
                 result = pool.submit(in_thread(second, *args))
                 self.wait_for_a_lock()
+                if meanwhile:
+                    meanwhile()
             return result.result(timeout=10)
 
     def wait_for_a_lock(self):

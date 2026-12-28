@@ -2,13 +2,19 @@
 
 import json
 from datetime import timedelta
+from io import StringIO
 from unittest import mock
 
+from django.conf import settings
+from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from ..devices import receive
+from ..maintenance import report_fault
 from ..models import Asset, Device, MaintenanceRequest, Receipt
-from .base import NOON, People
+from .base import NOON, SENTINEL, People, leaking
 
 
 class DeviceMessageTests(People, TestCase):
@@ -165,6 +171,34 @@ class DeviceMessageTests(People, TestCase):
         self.assertSaved(0)
         self.assertEqual(self.send()["status"], "accepted")
         self.assertSaved(1)
+
+    def test_nothing_is_read_after_the_write(self):
+        for expected in ["INSERT", "SELECT"]:  # A copy only finds its receipt.
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(self.send()["status"], "accepted")
+            queries = [query["sql"] for query in captured]
+            self.assertTrue(queries[-1].startswith("RELEASE"))
+            self.assertTrue(queries[-2].startswith(expected))
+
+    def test_the_receipt_itself_is_nowhere(self):
+        output = StringIO()
+        with (
+            mock.patch("workorders.operations.report_fault", leaking(report_fault)),
+            self.assertLogs(level="DEBUG") as logs,
+        ):
+            answer = self.send()
+            call_command(
+                "print_farm",
+                "send",
+                str(settings.BASE_DIR / "print_farm/evt-1042.json"),
+                connection="controller-a",
+                at=NOON,
+                stdout=output,
+            )
+        self.assertEqual(set(answer), {"event_id", "status", "received_at"})
+        self.assertIn("accepted", output.getvalue())
+        shown = [answer, output.getvalue(), [vars(record) for record in logs.records]]
+        self.assertNotIn(SENTINEL, str(shown))
 
     def test_nothing_of_the_message_in_the_logs(self):
         with self.assertLogs(level="INFO") as logs:

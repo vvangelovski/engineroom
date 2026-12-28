@@ -22,7 +22,6 @@ from .messages import BadMessage, is_command_id, is_version, read_message
 from .models import Grant
 from .operations import partner_assets, partner_requests
 from .policies import may_use_partner_api
-from .receipts import submit
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +101,15 @@ def write_asset(record):
     return {"id": record.id, "label": record.fields["label"]}
 
 
+def write_receipt(receipt):
+    return {
+        "command_id": receipt.command_id,
+        "status": "accepted",
+        "request": str(receipt.request_id),
+        "received_at": receipt.received_at,
+    }
+
+
 @partner_view("GET")
 def asset_list(request, ctx):
     query = request.GET.dict()
@@ -138,20 +146,19 @@ def request_create(request, ctx, asset_id):
         received_at=timezone.now(),
     )
     ctx = CommandContext.of(ctx, command)
-    outcome, receipt = submit(partner_requests, ctx, asset_id, data)
+    outcome = partner_requests.execute(
+        ctx,
+        asset_id,
+        operation=command.operation,
+        version=command.version,
+        data=data,
+        include_record=False,
+    )
     if not outcome.ok:
         status, code = REFUSALS[outcome.status]
         raise Refusal(status, code, fields=outcome.errors)
     # The same for the first time and for every copy.
-    return JsonResponse(
-        {
-            "command_id": receipt.command_id,
-            "status": "accepted",
-            "request": str(receipt.request_id),
-            "received_at": receipt.received_at,
-        },
-        status=201,
-    )
+    return JsonResponse(write_receipt(outcome.result), status=201)
 
 
 def delegate(request, ctx):

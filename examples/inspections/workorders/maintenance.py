@@ -80,11 +80,13 @@ def resolve_request(*, context, request, resolution, resolved_at=None):
 def lock(context, asset, allowed):
     """Nobody can take the permission away any more, or change the asset, until the end."""
     lock_authority(context)
-    asset = (
-        Asset.objects.visible_to(context)
-        .select_for_update(of=("self",), no_key=True)
-        .get(pk=asset.pk)
+    locking = Asset.objects.visible_to(context).select_for_update(
+        of=("self",), no_key=True
     )
+    locking.get(pk=asset.pk)
+    # That can have waited, and a grant can have expired by now. What the policy looks at comes
+    # with the query, so it takes a new one, with the time as it is now.
+    asset = Asset.objects.visible_to(context).get(pk=asset.pk)
     if not allowed(context, asset):
         raise PermissionDenied
     return asset

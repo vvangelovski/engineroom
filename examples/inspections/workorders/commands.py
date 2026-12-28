@@ -19,7 +19,8 @@ class Command:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CommandContext(CallContext):
-    """A call that leaves a receipt. The services for maintenance take no other."""
+    """A call that leaves a receipt. The services for maintenance and ``submissions.py``
+    take no other."""
 
     command: Command
 
