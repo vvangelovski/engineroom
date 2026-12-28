@@ -1,0 +1,8 @@
+{% if changed %}<p class="changed" role="alert">This work order has changed since you opened it, so nothing was saved.
+  {% if can_inspect %}Look at it again, and send your answers if they’re still right.{% else %}It can’t be inspected any more.{% endif %}</p>{% endif %}
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="revision" value="{{ revision }}">
+  {{ form.as_p }}
+  {% if can_inspect %}<button>Save</button>{% endif %}
+</form>

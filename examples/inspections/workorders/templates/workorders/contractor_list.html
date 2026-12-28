@@ -1,0 +1,12 @@
+{% extends "workorders/base.html" %}
+{% block heading %}Your jobs for {{ workspace }}{% endblock %}
+{% block content %}
+<ul>
+  {% for order in page %}
+  <li>{{ order.asset_label }}, due {{ order.due_at|date }}: {{ order.status_label|lower }}.
+    {% if order.can_inspect %}<a href="{{ order.pk }}/">Inspect</a>{% endif %}</li>
+  {% empty %}<li>Nothing for you at the moment.</li>
+  {% endfor %}
+</ul>
+{% include "workorders/pages.html" %}
+{% endblock %}

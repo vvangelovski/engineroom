@@ -1,0 +1,20 @@
+{% extends "workorders/base.html" %}
+{% block content %}
+{% if user.is_authenticated %}
+  <form method="post" action="{% url "logout" %}">{% csrf_token %}Signed in as {{ user }}. <button>Sign out</button></form>
+  {% for membership in user.memberships.all %}
+    <h2>{{ membership.workspace }}</h2>
+    {% if membership.role == "contractor" %}
+      <p>Your jobs <a href="{% url "before:contractor_list" membership.workspace.slug %}">in plain Django</a> or
+      <a href="{% url "after:contractor_list" membership.workspace.slug %}">with Engineroom</a></p>
+    {% elif membership.role == "technician" %}
+      <p>Technicians will use Fieldroom. There’s nothing for them here yet.</p>
+    {% else %}
+      <p>Work orders <a href="{% url "before:staff_list" membership.workspace.slug %}">in plain Django</a> or
+      <a href="{% url "after:staff_list" membership.workspace.slug %}">with Engineroom</a></p>
+    {% endif %}
+  {% endfor %}
+{% else %}
+  <p><a href="{% url "login" %}">Sign in</a></p>
+{% endif %}
+{% endblock %}
