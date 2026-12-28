@@ -78,7 +78,9 @@ Sign in as `supervisor` or `contractor`, with the password `demo`. Each has the 
 [What the prototype shows so far](docs/prototype.md) has the comparison, the whole public surface, and what isn't
 proven yet. [Milestone 1A](docs/milestone-1a.md) adds a partner's system over HTTP and simulated printers, with
 commands for trying both. [Milestone 1B](docs/milestone-1b.md) returns what a service returned, and finds an inspection
-again whose answer got lost.
+again whose answer got lost. [Milestone 2](docs/milestone-2.md) has the same inspection in
+[Backroom](https://github.com/vvangelovski/django-backroom) and on a Wagtail page with
+[Frontroom](https://github.com/vvangelovski/frontroom). Both are optional, and only that example needs them.
 
 ## Tests
 
@@ -88,4 +90,5 @@ tox                  # everything
 tox -e py313-django61
 tox -e postgres      # concurrent transactions; connects with the PG* variables
 tox -e wheel         # the wheel in an empty project
+tox -e rooms         # with Backroom and Frontroom, which "tox" leaves out
 ```

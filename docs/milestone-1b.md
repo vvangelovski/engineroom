@@ -190,7 +190,7 @@ they compare, and above all who sees them, is different, so a shared one would h
 
 - A real app that's offline: queues, how long to try again, and what it shows for `unavailable`.
 - The pages for inspections don't lock the membership, as before. Someone whose membership ends at the very moment
-  of a write can still save that one. `submit_inspection()` doesn't have this gap.
+  of a write can still save that one. `submit_inspection()` doesn't have this gap. [Milestone 2](milestone-2.md) closed it.
 - How long receipts are kept. As in 1A, a command whose receipt was deleted is new again.
 - Other isolation levels than read committed, which is PostgreSQL's default. A copy that waited needs to see what was
   committed in the meantime.
