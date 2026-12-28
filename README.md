@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" alt="Engineroom logo" width="80" height="80">
+
 # Engineroom
 
 Define a business operation once in Django: who can do it, with which records, what they fill in and what can
