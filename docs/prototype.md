@@ -2,6 +2,7 @@
 
 28 December 2026, for revision 0.2 of the design. Two callers in plain Django, the core package, and the same two
 callers with it. A partner's system and a device use the core too, in tests. Nothing here is stable yet.
+[Milestone 1A](milestone-1a.md) came after this, and has some of what's missing below.
 
 ## Before and after
 
