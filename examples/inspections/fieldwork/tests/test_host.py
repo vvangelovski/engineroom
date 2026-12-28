@@ -296,7 +296,7 @@ class WritingTests(FieldCase, TestCase):
             self.assertEqual(newer.action["version"], 2)
             self.assertEqual(newer.answers["result"], "pass")
             # Engineroom has no version 2, so the adapter's own mistake saves nothing.
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError), self.assertLogs("django.request"):
                 consumer.submit(newer)
         self.assertOrder(self.job, inspections=0, revision=1)
 
@@ -399,8 +399,7 @@ class ReceiptTests(FieldCase, TestCase):
         self.assertOrder(self.job, inspections=1, revision=2)
         self.assertEqual(Receipt.objects.count(), 1)
 
-    def test_a_new_command_is_only_stale(self):
-        """Which says nothing about whether the first one was done."""
+    def test_a_new_command_says_nothing_about_the_first(self):
         self.lose_the_answer()
         other = command("00000000-0000-4000-8000-000000000001")
         answer = self.ask(self.technician, "POST", inspect_path(self.job), other)
@@ -446,6 +445,7 @@ class ReceiptTests(FieldCase, TestCase):
         consumer, draft = self.draft(self.technician, self.job)
         with (
             mock.patch("workorders.operations.record_inspection", side_effect=OSError),
+            self.assertLogs("django.request"),
             self.assertRaises(Uncertain),
         ):
             consumer.submit(draft)

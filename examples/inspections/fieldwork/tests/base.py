@@ -2,11 +2,13 @@ import json
 
 from django.conf import settings
 from django.test import Client, override_settings
+from django.urls import path
 from workorders.models import Inspection, WorkOrder
 from workorders.services import assign
 from workorders.tests.base import People
 
 from ..consumer import Consumer
+from ..site import Site
 
 PREFIX = "/fieldroom/"
 
@@ -102,3 +104,16 @@ def command(command_id="74f54bc7-a280-4f97-9da7-63d7d51908a8", **changes):
 
 def inspect_path(order):
     return f"v1/resources/jobs/{order.pk}/actions/inspect"
+
+
+class Addresses:
+    def __init__(self, site):
+        self.urlpatterns = [path(PREFIX[1:], site.urls)]
+
+
+def serving(*resources, site_class=Site):
+    """Other declarations in place of the project's, at the same address."""
+    site = site_class()
+    for resource in resources:
+        site.register(resource)
+    return override_settings(ROOT_URLCONF=Addresses(site))
