@@ -74,8 +74,10 @@ two processes. It touched **one file, and one migration that Django wrote**.
 | HTTP on this computer | The demo, and [test_live.py](../examples/inspections/fieldwork/tests/test_live.py) which checks the same |
 | Fieldroom's app, on any device | **No.** Nothing here says that it works with this server |
 
-The consumer was committed in `ba659f8`, before there was any server for it, and hasn't changed since. It imports only
-Python, and a test looks for the project's words in it.
+The consumer was committed in `ba659f8`, before there was any server for it. **It was changed once afterwards**, in `77aecb8`,
+for [what a review found](#what-a-review-found). That's about whose draft it is and what counts as a receipt, and nothing in it is about the
+form. So the changing form was tried again: the demo, the tests, and the two processes in a copy, where the file had the
+same SHA-256 before and after the third result. It imports only Python, and a test looks for the project's words in it.
 
 ## What gets through
 
@@ -237,8 +239,25 @@ always exactly one inspection, and the other gets an answer.
 | The job is someone else's now | The sender still gets the receipt: id, outcome and the revision of then. The new owner gets nothing |
 | The membership has ended | `not_allowed` |
 
-The last but one differs from `submissions.py`, where a receipt goes away with the job. Fieldroom's has nothing private in it.
+The one about someone else's job differs from `submissions.py`, where a receipt goes away with the job. Fieldroom's has nothing private in it.
 The two stores don't know each other, so one command must not be sent through both.
+
+### What a review found
+
+Three mistakes in the consumer, and none in the server's part. Each was reproduced with a test that failed, the first two
+also with the real server:
+
+| | Before | Now |
+|---|---|---|
+| Another account or workspace, with the same client | An old draft could be opened again for a record with the same id, with the answers of whoever wrote it, and sent in the new account's name | A draft has its workspace and account. It can't be opened, sent or asked about for another one, or while nobody is known |
+| An answer is lost, a supervisor opens the job again, and the draft is opened again | A new command, and **a second inspection** | Refused, until the first command has an answer. Sending it again gives the first receipt |
+| Any JSON with status 200 | Taken for a receipt | It needs the id of this command, `accepted`, and a revision or `null`. Anything else is uncertain, and only the same command may follow |
+
+Close to the second one: a lost command that's sent again can be refused with `not_signed_in` or `not_allowed` before the
+server looks for its receipt. That says nothing about the first time, so it stays uncertain now.
+
+What's left: the consumer stores nothing, so it doesn't stop somebody from opening the same action anew with an empty form.
+And it only knows of another account after `sync()`, because a command doesn't say whose it is.
 
 **Offline is off.** Receipts are one part of what it needs. What a device keeps, for how long, and what happens to work that
 was done after a permission ended weren't looked at.
@@ -265,7 +284,7 @@ same site, consumer and project code, and give the same manifest, errors and rec
 | The model is checked, and the service called | Once each | Once each |
 
 Lines are without blank ones and comments. Savepoints aren't counted, and SQLite and PostgreSQL gave the same numbers. The
-consumer has 274 lines with everything, and isn't part of either.
+consumer has 313 lines with everything, and isn't part of either.
 
 **In order, for one that's saved:** the user of the token; the locks on the user and the membership, and the gate; the receipt;
 the lock on the job, then the scope, the policy, the version and the revision; Fieldroom's check of the form. Then
@@ -323,7 +342,7 @@ may hear of one resource; and a check that refuses a required choice without opt
 
 | | |
 |---|---|
-| The example with Fieldroom, on PostgreSQL | 381 tests, none skipped. 76 of them are new |
+| The example with Fieldroom, on PostgreSQL | 390 tests, none skipped. 85 of them are new |
 | The same on SQLite | The same tests. 41 are skipped, because SQLite has no row locks |
 | Python 3.12, 3.13 and 3.14, each with Django 5.2, 6.0 and 6.1, on SQLite | Passed |
 | The example without Fieldroom, on PostgreSQL | 305, none skipped |
@@ -331,7 +350,8 @@ may hear of one resource; and a check that refuses a required choice without opt
 | The wheel in an empty project, missing migrations, Ruff, `git diff --check` | Passed |
 
 To see whether the tests notice, 20 checks of the adapter, the site and the consumer were taken out or changed one at a time.
-Three weren't noticed at first. They have tests now, and all are noticed.
+Three weren't noticed at first. After the review it was 9 more in the consumer, and one wasn't noticed. All four have tests
+now, and all are noticed.
 
 **Not done:** Fieldroom with other versions of Python and Django than those above, its own test suite, and anything on a
 device or a Mac. The brief asks to read the repository's instructions, and there are none besides the README and these reports.
