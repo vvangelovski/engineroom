@@ -93,7 +93,8 @@ Tested, with identities that the example keeps in its own tables:
 | The same key with another issuer, or of another kind | Someone else |
 | Revoked, expired, switched off, gone or moved after the offer | Refused by `execute()`, and by the service when it's called directly |
 
-The service request and the fault are [only in the tests](../examples/inspections/workorders/tests/pilots.py). To see
+The service request and the fault were only in the tests then. Since milestone 1A they're in the example, in
+[maintenance.py](../examples/inspections/workorders/maintenance.py). To see
 whether the tests notice a missing check, 17 checks were taken out one at a time. The first round found one that
 nothing tested: without it, a client could have inspected a work order that's assigned to nobody. That has a test
 now, and removing any of the 17 fails.

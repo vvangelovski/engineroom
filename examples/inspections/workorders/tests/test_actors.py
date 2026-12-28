@@ -10,12 +10,18 @@ from django.utils import timezone
 
 from engineroom import ActorRef, Status
 
+from ..maintenance import request_service
 from ..models import Asset, Grant, Inspection, MaintenanceRequest, Membership, WorkOrder
-from ..operations import contractor, partner_status, staff, technician
-from ..policies import may_request_service
+from ..operations import (
+    contractor,
+    faults,
+    partner_requests,
+    partner_status,
+    staff,
+    technician,
+)
 from ..services import record_inspection
 from .base import People
-from .pilots import faults, open_request, partner_requests
 
 
 class ActorTests(People, TestCase):
@@ -151,9 +157,7 @@ class DelegatedTests(ActorTests):
         )
         # And by the service itself, without Engineroom in front of it.
         with self.assertRaises((Asset.DoesNotExist, PermissionDenied)):
-            open_request(
-                context=ctx, asset=asset, allowed=may_request_service, reason="It leaks"
-            )
+            request_service(context=ctx, asset=asset, summary="It leaks")
         self.assertNoRequests()
 
     def test_both_are_on_record(self):
