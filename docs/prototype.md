@@ -41,7 +41,7 @@ with the model, and one place that says which kind of caller gets what.
 
 The part that partners and devices need is mostly not in Engineroom. Who they are, what's in their contract and
 whether a grant is valid are the project's: `models.py`, `policies.py` and `identities.py` of the example grew from
-about 145 lines to 323 for them. Engineroom refuses the wrong kind of caller, carries both identities to the
+130 lines to 323, mostly for them. Engineroom refuses the wrong kind of caller, carries both identities to the
 service, and logs them.
 
 ## Public surface
