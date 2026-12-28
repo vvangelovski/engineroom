@@ -5,7 +5,7 @@ services ask again before they write.
 """
 
 from .identities import user_key
-from .models import Contract, Membership, WorkOrder
+from .models import Contract, Grant, Membership, WorkOrder
 
 Role = Membership.Role
 Status = WorkOrder.Status
@@ -41,6 +41,31 @@ def may_use_partner_api(context):
     says nothing about which equipment, or what can be done with it.
     """
     return Contract.objects.of(context.actor, context.workspace).exists()
+
+
+def may_use_technician_app(context):
+    """
+    A technician here, also without any jobs. As the page for contractors, the app is for one
+    role: someone else who has a job uses the page of their own. This says nothing about which
+    jobs, or what can be done with them.
+    """
+    technicians = Membership.objects.of(context.actor, context.workspace)
+    return (
+        not context.on_behalf_of and technicians.filter(role=Role.TECHNICIAN).exists()
+    )
+
+
+def may_act_for_someone(context):
+    """
+    A client with a contract and a live grant, from someone who still works here. This says
+    nothing about which equipment, or what the grant is for.
+    """
+    return (
+        context.on_behalf_of is not None
+        and may_use_partner_api(context)
+        and Grant.objects.live(context).exists()
+        and Membership.objects.of(context.on_behalf_of, context.workspace).exists()
+    )
 
 
 def may_request_service(context, asset):

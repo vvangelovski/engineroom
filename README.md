@@ -81,6 +81,7 @@ commands for trying both. [Milestone 1B](docs/milestone-1b.md) returns what a se
 again whose answer got lost. [Milestone 2](docs/milestone-2.md) has the same inspection in
 [Backroom](https://github.com/vvangelovski/django-backroom) and on a Wagtail page with
 [Frontroom](https://github.com/vvangelovski/frontroom). Both are optional, and only that example needs them.
+[Milestone 3](docs/milestone-3.md) has a client that knows none of the operations, and finds out what someone can do.
 
 ## Tests
 

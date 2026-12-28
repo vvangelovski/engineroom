@@ -1,0 +1,22 @@
+{
+  "about": "A version that the server doesn't have",
+  "message": {
+    "format": 1,
+    "action": "execute",
+    "version": 7,
+    "answers": {
+      "result": "repair",
+      "notes": "New belt"
+    },
+    "resource": "jobs",
+    "id": "9001",
+    "operation": "inspect",
+    "revision": "1",
+    "command_id": "execute-unsupported-version"
+  },
+  "answer": {
+    "format": 1,
+    "status": "refused",
+    "code": "unsupported_version"
+  }
+}

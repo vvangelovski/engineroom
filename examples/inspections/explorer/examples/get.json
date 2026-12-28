@@ -1,0 +1,54 @@
+{
+  "about": "A choice and a text",
+  "message": {
+    "format": 1,
+    "action": "get",
+    "resource": "jobs",
+    "id": "9001"
+  },
+  "answer": {
+    "format": 1,
+    "status": "ok",
+    "record": {
+      "id": "9001",
+      "revision": "1",
+      "values": {
+        "asset_label": "Lift",
+        "due_at": "2027-01-05T09:00:00+00:00",
+        "status_label": "Open"
+      },
+      "operations": [
+        {
+          "key": "inspect",
+          "version": 1,
+          "inputs": [
+            {
+              "key": "result",
+              "type": "choice",
+              "label": "Result",
+              "required": true,
+              "choices": [
+                {
+                  "value": "pass",
+                  "label": "Pass"
+                },
+                {
+                  "value": "repair",
+                  "label": "Needs repair"
+                }
+              ]
+            },
+            {
+              "key": "notes",
+              "type": "text",
+              "label": "Notes",
+              "required": false,
+              "max_length": 1000
+            }
+          ],
+          "label": "Record an inspection"
+        }
+      ]
+    }
+  }
+}

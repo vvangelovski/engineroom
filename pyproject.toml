@@ -71,7 +71,7 @@ deps = [
 commands = [
   ["python", "-m", "django", "test", "tests", "--settings", "tests.settings"],
   ["python", "examples/inspections/manage.py", "makemigrations", "--check", "--dry-run"],
-  ["python", "examples/inspections/manage.py", "test", "workorders"],
+  ["python", "examples/inspections/manage.py", "test", "workorders", "explorer"],
 ]
 
 # Concurrent transactions. Needs a PostgreSQL to connect to, by way of the PG* variables.
@@ -80,7 +80,7 @@ deps = ["Django~=6.1.0"]
 dependency_groups = ["postgres"]
 pass_env = ["PG*"]
 set_env = { PYTHONWARNINGS = "default", DATABASE = "postgres" }
-commands = [["python", "examples/inspections/manage.py", "test", "workorders"]]
+commands = [["python", "examples/inspections/manage.py", "test", "workorders", "explorer"]]
 
 # The example with Backroom and Frontroom. Not in env_list, because it installs both from
 # elsewhere: "tox -e rooms". Without DATABASE=postgres it skips the concurrent transactions.
