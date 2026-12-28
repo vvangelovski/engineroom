@@ -5,7 +5,7 @@ services ask again before they write.
 """
 
 from .identities import user_key
-from .models import Grant, Membership, WorkOrder
+from .models import Contract, Grant, Membership, WorkOrder
 
 Role = Membership.Role
 Status = WorkOrder.Status
@@ -33,6 +33,14 @@ def may_review(context, work_order):
         work_order.status == Status.AWAITING_REVIEW
         and work_order.actor_role == Role.SUPERVISOR
     )
+
+
+def may_use_partner_api(context):
+    """
+    A contract, also if there's no equipment in it yet. Being a client isn't enough. This
+    says nothing about which equipment, or what can be done with it.
+    """
+    return Contract.objects.of(context.actor, context.workspace).exists()
 
 
 def may_request_service(context, asset):

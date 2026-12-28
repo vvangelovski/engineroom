@@ -100,10 +100,7 @@ class People:
             received_at=NOON,
             observed_at=NOON,
         )
-        return CommandContext(
-            **{name: getattr(ctx, name) for name in ctx.__dataclass_fields__},
-            command=command,
-        )
+        return CommandContext.of(ctx, command)
 
     def ref(self, actor):
         if isinstance(actor, ActorRef):

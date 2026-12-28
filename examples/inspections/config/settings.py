@@ -66,3 +66,6 @@ TIME_ZONE = "UTC"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
+
+# Finds out which client is calling. The example's own, with tokens for trying it out.
+PARTNER_CREDENTIALS = "workorders.credentials.read_token"

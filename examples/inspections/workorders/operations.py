@@ -117,6 +117,12 @@ partner_status = engine.expose(
     actors=("api_client",),
     fields=("reference", "asset_label", "public_status"),
 )
+partner_assets = engine.expose(
+    name="partner_assets",
+    resource="assets",
+    actors=("api_client",),
+    fields=("label",),
+)
 # What it may ask for on behalf of a user who has granted that.
 partner_requests = engine.expose(
     name="partner_requests",

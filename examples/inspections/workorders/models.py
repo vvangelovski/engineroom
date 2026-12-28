@@ -118,6 +118,21 @@ class ApiClient(models.Model):
         return self.name
 
 
+class ClientCredential(models.Model):
+    """
+    A secret that a client shows, for one workspace. A client can have several, and with a new
+    one it's still the same client. The secret itself isn't here.
+    """
+
+    client = models.ForeignKey(ApiClient, on_delete=models.CASCADE)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    digest = models.CharField(max_length=64, unique=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.client} in {self.workspace}"
+
+
 class ContractQuerySet(models.QuerySet):
     def of(self, actor, workspace):
         return self.filter(
@@ -161,22 +176,26 @@ class Device(models.Model):
 
 
 class GrantQuerySet(models.QuerySet):
+    def held_by(self, client, workspace, key):
+        """The grant with this key, if it's this client's, here."""
+        try:
+            key = uuid.UUID(key)
+        except ValueError:
+            return self.none()
+        return self.filter(
+            key=key,
+            workspace__slug=workspace,
+            client__issuer=client.issuer,
+            client__key=client.key,
+        ).select_related("user")
+
     def named(self, context):
         """The grant that this call names, if it's for exactly these two, here."""
         user = user_key(context.on_behalf_of)
         if user is None or context.actor.kind != "api_client":
             return self.none()
-        try:
-            key = uuid.UUID(context.grant_id)
-        except ValueError:
-            return self.none()
-        return self.filter(
-            key=key,
-            workspace__slug=context.workspace,
-            client__issuer=context.actor.issuer,
-            client__key=context.actor.key,
-            user=user,
-        )
+        grants = self.held_by(context.actor, context.workspace, context.grant_id)
+        return grants.filter(user=user)
 
     def live(self, context):
         """The same, if it's still good."""

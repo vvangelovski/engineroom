@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime
 
 from engineroom import CallContext
@@ -22,3 +22,8 @@ class CommandContext(CallContext):
     """A call that leaves a receipt. The services for maintenance take no other."""
 
     command: Command
+
+    @classmethod
+    def of(cls, context, command):
+        values = {field.name: getattr(context, field.name) for field in fields(context)}
+        return cls(**values, command=command)
