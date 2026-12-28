@@ -17,6 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from ..access import change_assets
 from ..models import Asset
 from ..operations import partner_requests
+from ..submissions import submit_inspection
 from . import plain_partner
 from .test_partner_api import PartnerTests
 
@@ -68,6 +69,17 @@ class Measurements(PartnerTests):
                 self.measure(
                     f"Plain Django write, {name}", lambda: self.write(command_id="c-2")
                 )
+        job = self.work_order("Pump", self.technician)
+        for name in ["first", "repeat"]:
+            self.measure(
+                f"Inspection from the field, {name}",
+                lambda: submit_inspection(
+                    context=self.command(self.technician, "inspect", "cmd-1"),
+                    work_order_id=job.pk,
+                    expected_revision=1,
+                    data={"result": "pass"},
+                ),
+            )
         ctx = self.command(self.acme, grant=self.given)
         for number in [1, 10, 50]:
             self.assets(number)

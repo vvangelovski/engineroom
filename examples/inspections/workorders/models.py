@@ -480,3 +480,67 @@ class Inspection(models.Model):
 
     def clean(self):
         check_notes(self.result, self.notes)
+
+
+class InspectionReceiptQuerySet(models.QuerySet):
+    def of(self, context):
+        """The one for this command, if it was done before."""
+        return self.filter(
+            workspace__slug=context.workspace, **self.model.identity(context)
+        )
+
+
+class InspectionReceipt(models.Model):
+    """
+    Proof that a technician's inspection was recorded, saved together with it. A ``Receipt`` is
+    about an asset and a request for maintenance, and there's neither here.
+    """
+
+    # Whose command it is. Only users inspect, and nobody does it for someone else.
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    actor_kind = models.CharField(max_length=100)
+    actor_issuer = models.CharField(max_length=100)
+    actor_key = models.CharField(max_length=100)
+    command_id = models.CharField(max_length=100)
+    # What they wanted
+    operation = models.CharField(max_length=100)
+    version = models.PositiveIntegerField()
+    work_order = models.ForeignKey(WorkOrder, on_delete=models.PROTECT)
+    expected_revision = models.CharField(max_length=100)
+    # As the form has cleaned them.
+    answers = models.JSONField()
+    # What came of it
+    inspection = models.OneToOneField(
+        Inspection, on_delete=models.PROTECT, related_name="receipt"
+    )
+    received_at = models.DateTimeField()
+    correlation_id = models.CharField(max_length=100)
+
+    objects = InspectionReceiptQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "workspace",
+                    "actor_kind",
+                    "actor_issuer",
+                    "actor_key",
+                    "command_id",
+                ],
+                name="one_inspection_receipt_per_command",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.command_id} by {self.actor_key}"
+
+    @staticmethod
+    def identity(context):
+        actor = context.actor
+        return {
+            "actor_kind": actor.kind,
+            "actor_issuer": actor.issuer,
+            "actor_key": actor.key,
+            "command_id": context.command.id,
+        }

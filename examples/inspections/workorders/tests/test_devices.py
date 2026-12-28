@@ -7,7 +7,9 @@ from unittest import mock
 
 from django.conf import settings
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from ..devices import receive
 from ..maintenance import report_fault
@@ -169,6 +171,14 @@ class DeviceMessageTests(People, TestCase):
         self.assertSaved(0)
         self.assertEqual(self.send()["status"], "accepted")
         self.assertSaved(1)
+
+    def test_nothing_is_read_after_the_write(self):
+        for expected in ["INSERT", "SELECT"]:  # A copy only finds its receipt.
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(self.send()["status"], "accepted")
+            queries = [query["sql"] for query in captured]
+            self.assertTrue(queries[-1].startswith("RELEASE"))
+            self.assertTrue(queries[-2].startswith(expected))
 
     def test_the_receipt_itself_is_nowhere(self):
         output = StringIO()
