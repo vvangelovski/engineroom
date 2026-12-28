@@ -161,9 +161,11 @@ Read, and neither installed nor run:
 - **Partners and devices for real:** signing in, credentials, HTTP, receipts, sending the same event twice and late
   events. That's milestone 1A. Now a device that sends a fault twice gets two requests.
 - **Keeping the log.** It goes through Python's logging, where a project has to pick it up. Reading isn't logged.
-- **The third result**, "Unable to access", on every interface. That's the demonstration of milestone 3.
+- **The third result**, "Unable to access", on every interface. [Milestone 3](milestone-3.md) shows it with a
+  generic client, and only in its tests.
 - **An empty inbox.** `describe()` gives nothing to a technician without any jobs today, the same as to a stranger.
-  An app that builds its screens from it may need to tell those apart.
+  An app that builds its screens from it may need to tell those apart. [Milestone 3](milestone-3.md) has the project
+  decide that.
 - **Labels of choices.** `status` is a code in the record, and a browser wants the label. The example adds a
   property for it.
 - **`restrict` across a many-to-many** can find a record twice. The scope then needs an `Exists()`.
