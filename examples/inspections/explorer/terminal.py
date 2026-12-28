@@ -151,25 +151,31 @@ class Terminal:
 
     def _submit(self, draft, fields):
         """The draft to go on with, or ``None`` when this is over."""
+        unsure = False
         while True:
             try:
                 lines = self.client.submit(draft)
             except NoAnswer as problem:
+                unsure = True
                 self._say(f"{problem} It may have been saved, or not.")
                 if not self._confirm("Send the very same again?", yes="s", no="b"):
                     return None
                 continue
             except Refused as refused:
-                return self._refused(draft, refused, fields)
+                return self._refused(draft, refused, fields, unsure)
             self._say("Saved.")
             for line in lines:
                 self._say(f"  {line['label']}: {show(line['value'])}")
             return None
 
-    def _refused(self, draft, refused, fields):
+    def _refused(self, draft, refused, fields, unsure):
         if refused.code == "unsupported_version":
             version = draft.operation["version"]
             self._say(f"The server doesn't take version {version} of this.")
+        elif refused.code == "stale" and unsure:
+            self._say(
+                "It has changed since you opened it. That can be what you sent before."
+            )
         else:
             self._say(explain(refused.code))
         match refused.code:

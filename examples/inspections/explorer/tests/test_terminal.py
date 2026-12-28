@@ -231,6 +231,41 @@ class ConversationTests(ExplorerCase, TestCase):
         self.assertInOrder(shown, "It has changed", "can't be done here any more")
         self.assertEqual(Inspection.objects.get().result, "pass")
 
+    def losing_the_first(self, host):
+        """Every write is done, and nobody hears of the first one."""
+        lost = []
+
+        def send(raw):
+            answer = host.handle(raw)
+            if '"execute"' in raw and not lost:
+                lost.append(answer)
+                raise ConnectionError
+            return answer
+
+        return send
+
+    def test_an_answer_that_got_lost(self):
+        """An asset has receipts to look at, and a job has its revision."""
+        asset = self.order.asset
+        acme = self.client_of(asset)
+        host = self.host(acme, grant=self.grant(acme, self.supervisor, asset))
+        steps = ["1", "1", "1", "It leaks", "y", "s"]
+        self.assertIn("Saved.", talk(self.losing_the_first(host), *steps))
+        self.assertEqual(MaintenanceRequest.objects.count(), 1)
+
+        self.give(self.job, self.technician)
+        host = self.host(self.technician)
+        steps = ["1", "1", "1", "1", "", "y", "s", "y"]
+        shown = talk(self.losing_the_first(host), *steps)
+        self.assertInOrder(
+            shown,
+            "may have been saved",
+            "It has changed since you opened it. That can be what you sent before.",
+            "can't be done here any more",
+            "Status: Awaiting Review",
+        )
+        self.assertInspections(1)
+
     def test_no_access_any_more(self):
         membership = Membership.objects.filter(user=self.technician)
         for change in [
