@@ -6,6 +6,7 @@ have seen, so it's safe to call from anywhere that can tell who that is.
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
+from .access import lock_authority
 from .identities import user_key, user_ref
 from .models import Inspection, Membership, WorkOrder
 from .policies import may_assign, may_inspect, may_review
@@ -19,7 +20,12 @@ def lock(context, work_order, expected_revision, allowed):
     """
     The work order as it is now, locked until the transaction ends. Someone who can't see it
     any more gets ``WorkOrder.DoesNotExist``, and doesn't hear that it changed.
+
+    The user and the membership are locked first, as in ``access.py``. So the role that comes
+    with the work order is still true after waiting for it. Whoever takes the permission away
+    is either done before this looks, or waits until this is saved.
     """
+    lock_authority(context)
     locked = (
         WorkOrder.objects.visible_to(context)
         .select_for_update(of=("self",))

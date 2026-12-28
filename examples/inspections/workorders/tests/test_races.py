@@ -12,9 +12,9 @@ from django.test import TransactionTestCase
 
 from engineroom import Status
 
-from ..models import Inspection, WorkOrder
+from ..models import Inspection, Membership, WorkOrder
 from ..operations import contractor, staff
-from ..services import assign
+from ..services import assign, review
 from .base import People
 from .races import Races, in_thread
 
@@ -75,6 +75,29 @@ class RaceTests(People, Races, TransactionTestCase):
         )
         self.assertEqual(outcome.status, Status.CONFLICT)
         self.assertOrder(inspections=0, revision=2)
+
+    def test_someone_who_leaves_can_not_assign_or_review(self):
+        """Neither has a page yet, and both use the same lock as an inspection."""
+        reviewed = self.work_order("Lift", status=WorkOrder.Status.AWAITING_REVIEW)
+
+        def assign_it():
+            self.assign(self.technician)
+
+        def review_it():
+            review(
+                context=self.context(self.supervisor),
+                work_order=reviewed,
+                expected_revision=1,
+                approve=True,
+            )
+
+        for user, write in [
+            (self.dispatcher, assign_it),
+            (self.supervisor, review_it),
+        ]:
+            with self.subTest(user), self.assertRaises(WorkOrder.DoesNotExist):
+                self.race(Membership.objects.filter(user=user).delete, write)
+        self.assertEqual(set(WorkOrder.objects.values_list("revision")), {(1,)})
 
     def test_eight_at_once(self):
         barrier = threading.Barrier(8)
