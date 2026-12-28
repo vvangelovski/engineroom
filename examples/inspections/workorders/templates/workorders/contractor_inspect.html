@@ -1,0 +1,6 @@
+{% extends "workorders/base.html" %}
+{% block heading %}{{ order.asset_label }}{% endblock %}
+{% block content %}
+<p>Due {{ order.due_at|date }}. {{ order.status_label }}.</p>
+{% include "workorders/form.html" %}
+{% endblock %}

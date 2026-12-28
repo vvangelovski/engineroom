@@ -1,0 +1,87 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "engineroom"
+version = "0.1.0.dev0"
+description = "Define business operations once in Django, and share them across interfaces"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Vasil Vangelovski" }]
+dependencies = ["Django>=5.2"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Framework :: Django",
+  "Framework :: Django :: 5.2",
+  "Framework :: Django :: 6.0",
+  "Framework :: Django :: 6.1",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Repository = "https://github.com/vvangelovski/engineroom"
+
+[dependency-groups]
+lint = ["ruff"]
+postgres = ["psycopg[binary]"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/engineroom"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "DJ", "S", "SIM", "C4", "PTH", "RUF"]
+ignore = [
+  "E501",    # the formatter handles line length
+  "RUF012",  # Django's class attributes are lists by convention
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+"examples/**/tests/**" = ["S"]
+# A demo password, and a result called PASS.
+"examples/**" = ["S105", "S106"]
+
+[tool.tox]
+env_list = ["lint", "py312-django52", "py313-django52", "py314-django52", "py312-django60", "py313-django60", "py314-django60", "py312-django61", "py313-django61", "py314-django61", "postgres", "wheel"]
+
+[tool.tox.env_run_base]
+set_env = { PYTHONWARNINGS = "default" }
+deps = [
+  { replace = "if", condition = "factor.django52", then = ["Django~=5.2.0"], extend = true },
+  { replace = "if", condition = "factor.django60", then = ["Django~=6.0.0"], extend = true },
+  { replace = "if", condition = "factor.django61", then = ["Django~=6.1.0"], extend = true },
+]
+commands = [
+  ["python", "-m", "django", "test", "tests", "--settings", "tests.settings"],
+  ["python", "examples/inspections/manage.py", "makemigrations", "--check", "--dry-run"],
+  ["python", "examples/inspections/manage.py", "test", "workorders"],
+]
+
+# Concurrent transactions. Needs a PostgreSQL to connect to, by way of the PG* variables.
+[tool.tox.env.postgres]
+deps = ["Django~=6.1.0"]
+dependency_groups = ["postgres"]
+pass_env = ["PG*"]
+set_env = { PYTHONWARNINGS = "default", DATABASE = "postgres" }
+commands = [["python", "examples/inspections/manage.py", "test", "workorders"]]
+
+# The wheel by itself, with nothing but Django, in an empty project.
+[tool.tox.env.wheel]
+skip_install = true
+deps = []
+commands = [["python", "tests/clean_install.py", { replace = "posargs", extend = true }]]
+
+[tool.tox.env.lint]
+skip_install = true
+deps = []
+dependency_groups = ["lint"]
+commands = [["ruff", "check", "."], ["ruff", "format", "--check", "."]]
