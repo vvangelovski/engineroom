@@ -1,0 +1,30 @@
+$ print_farm send print_farm/evt-1042.json --connection controller-a --at 2026-12-28T09:31:00Z --drop-ack
+CommandError: The connection was lost before the answer.
+$ print_farm status
+request 1: Printer A: maintenance_required, open
+  evt-1042, seen 09:30: opened, request 1
+$ print_farm send print_farm/evt-1042.json --connection controller-a --at 2026-12-28T09:40:00Z
+{"event_id": "evt-1042", "status": "accepted", "received_at": "2026-12-28T09:31:00+00:00"}
+$ print_farm send print_farm/evt-1042-changed.json --connection controller-a --at 2026-12-28T09:41:00Z
+{"status": "refused", "code": "event_reused", "retryable": false}
+$ print_farm send print_farm/evt-1042.json --connection controller-b --at 2026-12-28T09:42:00Z
+{"status": "refused", "code": "unavailable", "retryable": false}
+$ print_farm status
+request 1: Printer A: maintenance_required, open
+  evt-1042, seen 09:30: opened, request 1
+$ print_farm resolve 1 --resolution Nozzle replaced --at 2026-12-28T10:00:00Z
+Request 1 is resolved.
+$ print_farm send print_farm/evt-1041-late.json --connection controller-a --at 2026-12-28T10:05:00Z
+{"event_id": "evt-1041", "status": "accepted", "received_at": "2026-12-28T10:05:00+00:00"}
+$ print_farm status
+request 1: Printer A: maintenance_required, resolved 10:00
+  evt-1042, seen 09:30: opened, request 1
+  evt-1041, seen 09:20: late, request 1
+$ print_farm revoke --connection controller-a
+controller-a is on nothing now.
+$ print_farm send print_farm/evt-1042.json --connection controller-a --at 2026-12-28T10:10:00Z
+{"status": "refused", "code": "not_enrolled", "retryable": false}
+$ print_farm status
+request 1: Printer A: maintenance_required, resolved 10:00
+  evt-1042, seen 09:30: opened, request 1
+  evt-1041, seen 09:20: late, request 1

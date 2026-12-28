@@ -91,8 +91,19 @@ class AssetQuerySet(models.QuerySet):
 class Asset(models.Model):
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     label = models.CharField(max_length=100)
+    # What devices call it, such as "printer-a". Not all equipment has one.
+    tag = models.SlugField(blank=True)
 
     objects = AssetQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "tag"],
+                condition=~Q(tag=""),
+                name="one_asset_per_tag",
+            )
+        ]
 
     def __str__(self):
         return self.label

@@ -5,7 +5,17 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from ...models import Asset, Membership, WorkOrder, Workspace
+from ...credentials import issue_token
+from ...models import (
+    ApiClient,
+    Asset,
+    Contract,
+    Device,
+    Grant,
+    Membership,
+    WorkOrder,
+    Workspace,
+)
 
 PEOPLE = {
     "north": ["dispatcher", "supervisor", "technician", "contractor"],
@@ -14,7 +24,10 @@ PEOPLE = {
 
 
 class Command(BaseCommand):
-    help = "Adds two workspaces with people and work orders. Every password is 'demo'."
+    help = (
+        "Adds two workspaces with people, work orders, two printers and two partners. Every "
+        "password is 'demo'."
+    )
 
     @transaction.atomic
     def handle(self, **options):
@@ -42,3 +55,43 @@ class Command(BaseCommand):
                     assignment_number=1 if assignee else 0,
                 )
         self.stdout.write(f"Sign in as {', '.join(users)}, with the password 'demo'.")
+        self.add_partners(users["supervisor"], self.add_printers())
+
+    def add_printers(self):
+        """Each has a controller that can report what's wrong with it."""
+        printers = []
+        for letter in "ab":
+            printer = Asset.objects.create(
+                workspace=Workspace.objects.get(slug="north"),
+                label=f"Printer {letter.upper()}",
+                tag=f"printer-{letter}",
+            )
+            Device.objects.create(
+                issuer="print-farm", key=f"controller-{letter}", asset=printer
+            )
+            printers.append(printer)
+        return printers
+
+    def add_partners(self, user, printers):
+        """One for each printer. The first can ask for service too, for the supervisor."""
+        for key, printer in zip(["acme", "globex"], printers, strict=True):
+            client = ApiClient.objects.create(
+                name=key.capitalize(), issuer="partners", key=key
+            )
+            workspace = printer.workspace
+            contract = Contract.objects.create(client=client, workspace=workspace)
+            contract.assets.add(printer)
+            self.stdout.write(
+                f"{client} has {printer}, which is asset {printer.pk}, and this token, "
+                f"which isn't shown again: {issue_token(client, workspace)}"
+            )
+            if key == "acme":
+                grant = Grant.objects.create(
+                    client=client,
+                    user=user,
+                    workspace=workspace,
+                    operations=["request_service"],
+                    expires_at=timezone.now() + timedelta(days=30),
+                )
+                grant.assets.add(printer)
+                self.stdout.write(f"Its grant from {user} is {grant.key}")
