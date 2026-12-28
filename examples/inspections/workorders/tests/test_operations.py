@@ -1,15 +1,17 @@
 """What the project declares: who's offered what, without a browser."""
 
 import json
+import uuid
 from unittest import mock
 
 from django.test import TestCase
 
-from engineroom import ActorRef, Status
+from engineroom import ActorRef, CallContext, Engine, Status
 
 from .. import services
+from ..identities import user_ref
 from ..models import Inspection
-from ..operations import contractor, staff, technician
+from ..operations import Jobs, assigned_to_actor, contractor, staff, technician
 from ..services import assign
 from .base import People
 
@@ -149,3 +151,39 @@ class OperationTests(People, TestCase):
         with self.assertNumQueries(2):
             page = technician.list(ctx, page_size=50)
             self.assertEqual([len(r.operations) for r in page], [1] * 50)
+
+
+class NewCallerTests(People, TestCase):
+    """The example of adding a caller in docs/milestone-2.md."""
+
+    def test_a_kiosk(self):
+        engine = Engine()
+        engine.register(Jobs)
+        self.create_people()
+
+        kiosk = engine.expose(
+            name="kiosk",
+            resource="jobs",
+            actors=("user",),
+            fields=("asset_label",),
+            operations=("inspect",),
+            restrict=assigned_to_actor,
+        )
+
+        ctx = CallContext(
+            actor=user_ref(self.contractor),
+            workspace="north",
+            correlation_id=str(uuid.uuid4()),
+        )
+        job = kiosk.get(ctx, self.order.pk)
+        outcome = kiosk.execute(
+            ctx,
+            job.id,
+            operation="inspect",
+            version=1,
+            expected_revision=job.revision,
+            data={"result": "pass"},
+            include_record=False,
+        )
+        self.assertTrue(outcome.ok)
+        self.assertEqual(self.order.inspections.get(), outcome.result)

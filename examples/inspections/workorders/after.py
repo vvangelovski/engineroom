@@ -37,6 +37,7 @@ def inspect(request, exposure, ctx, pk, template, done):
             version=1,
             expected_revision=request.POST.get("revision"),
             data={name: request.POST.get(name) for name in form.fields},
+            include_record=False,
         )
         if outcome.ok:
             return done()
@@ -54,7 +55,8 @@ def inspect(request, exposure, ctx, pk, template, done):
         template,
         {
             "order": job.fields,
-            "revision": job.revision,
+            # After a mistake it stays what they saw. It can have changed since execute().
+            "revision": request.POST["revision"] if status == 422 else job.revision,
             "can_inspect": bool(job.operations),
             "form": form,
             "changed": status == 409,

@@ -27,6 +27,14 @@ Repository = "https://github.com/vvangelovski/engineroom"
 [dependency-groups]
 lint = ["ruff"]
 postgres = ["psycopg[binary]"]
+# Only for examples/inspections/rooms, and never for the package. Frontroom isn't on PyPI.
+rooms = [
+  "Django==5.2.20",
+  "wagtail==8.1.1",
+  "django-backroom==0.1.0b9",
+  "frontroom @ git+https://github.com/vvangelovski/frontroom@2dd068bbc96d5973d8e45c1cd35cc7d2bf21e774",
+  "psycopg[binary]",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/engineroom"]
@@ -73,6 +81,19 @@ dependency_groups = ["postgres"]
 pass_env = ["PG*"]
 set_env = { PYTHONWARNINGS = "default", DATABASE = "postgres" }
 commands = [["python", "examples/inspections/manage.py", "test", "workorders"]]
+
+# The example with Backroom and Frontroom. Not in env_list, because it installs both from
+# elsewhere: "tox -e rooms". Without DATABASE=postgres it skips the concurrent transactions.
+[tool.tox.env.rooms]
+deps = []
+dependency_groups = ["rooms"]
+pass_env = ["PG*", "DATABASE"]
+set_env = { PYTHONWARNINGS = "default", DJANGO_SETTINGS_MODULE = "config.rooms_settings" }
+commands = [
+  ["python", "examples/inspections/manage.py", "check"],
+  ["python", "examples/inspections/manage.py", "makemigrations", "--check", "--dry-run"],
+  ["python", "examples/inspections/manage.py", "test", "rooms", "workorders"],
+]
 
 # The wheel by itself, with nothing but Django, in an empty project.
 [tool.tox.env.wheel]

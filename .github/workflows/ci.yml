@@ -35,3 +35,7 @@ jobs:
             3.13
       - run: pip install "tox>=4.22"
       - run: tox
+      # Backroom and Frontroom, which nothing above has installed.
+      - run: tox -e rooms
+        env:
+          DATABASE: postgres

@@ -3,10 +3,12 @@ The same tests for the callers in plain Django and for those that use Engineroom
 nobody should notice the difference.
 """
 
+from unittest import mock
+
 from django.contrib.messages import get_messages
 from django.test import TestCase
 
-from ..models import Inspection
+from ..models import Inspection, check_notes
 from ..services import assign
 from .base import People
 
@@ -161,6 +163,21 @@ class CallerTests(People):
         self.assertNothingSaved()
         # The page has the new revision, so sending it again means they've looked.
         self.assertContains(response, 'name="revision" value="2"', status_code=409)
+
+    def test_a_change_while_a_mistake_is_found(self):
+        """The page with the mistake has the revision that they saw, and not the new one."""
+
+        def check(result, notes):
+            self.assign(self.contractor)
+            check_notes(result, notes)
+
+        with mock.patch("workorders.forms.check_notes", check):
+            response = self.post(
+                self.contractor, "contractor", self.boiler, result="repair"
+            )
+        self.assertContains(response, 'name="revision" value="1"', status_code=422)
+        response = self.post(self.contractor, "contractor", self.boiler)
+        self.assertContains(response, "has changed", status_code=409)
 
     def test_someone_else_was_first(self):
         self.post(self.contractor, "contractor", self.boiler)

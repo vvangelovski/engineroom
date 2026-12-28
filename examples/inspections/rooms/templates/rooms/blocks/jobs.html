@@ -1,0 +1,35 @@
+{% load frontroom %}
+<h2>{{ value.heading }}</h2>
+{% if is_sent and is_contractor %}<p class="thanks" role="status">Thank you, we have your inspection.</p>{% endif %}
+{% if is_contractor %}
+<ul>
+  {% for record in records %}
+  <li>{{ record.fields.asset_label }}, due {{ record.fields.due_at|date }}: {{ record.fields.status_label|lower }}.
+    {% if record.operations and block_id %}<a href="?{{ block_id }}-form-job={{ record.id }}#block-{{ block_id }}-form">Inspect</a>{% endif %}</li>
+  {% empty %}<li>Nothing for you at the moment.</li>
+  {% endfor %}
+</ul>
+{% if records.has_previous %}<a href="{% query page=records.previous_page_number %}">Previous</a>{% endif %}
+{% if records.has_next %}<a href="{% query page=records.next_page_number %}">Next</a>{% endif %}
+{% elif not request.user.is_authenticated %}
+<p><a href="{% url "login" %}?next={{ request.path|urlencode }}">Sign in</a> to see your jobs.</p>
+{% else %}
+<p>There are no jobs for you here.</p>
+{% endif %}
+{% if job %}
+{# The answers have names that begin with "answer-". What's beside them says which job, and where. #}
+<form method="post" class="panel" id="block-{{ block_id }}-form" action="#block-{{ block_id }}-form">
+  <h3>Inspect: {{ job.fields.asset_label }}</h3>
+  <p>Due {{ job.fields.due_at|date }}. {{ job.fields.status_label }}.</p>
+  {% if changed or not job.operations %}<p class="problem" role="alert">{% if changed %}This job has changed since you opened it.{% endif %}
+    {% if job.operations %}Look at it again, and send your answers if they’re still right.{% else %}It can’t be inspected any more.{% endif %}</p>{% endif %}
+  {% csrf_token %}
+  <input type="hidden" name="block" value="{{ block_id }}">
+  <input type="hidden" name="job" value="{{ job.id }}">
+  <input type="hidden" name="revision" value="{{ job.revision }}">
+  {% include "frontroom/fields.html" %}
+  {% if job.operations %}<button>Send</button>{% endif %}
+</form>
+{% elif form.job_id is not None %}
+<p class="problem" role="alert" id="block-{{ block_id }}-form">That job isn’t available to you.{% if form.is_bound %} Nothing was saved.{% endif %}</p>
+{% endif %}
