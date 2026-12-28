@@ -23,7 +23,7 @@ from workorders.tests.base import SENTINEL
 
 from engineroom import Status
 
-from ..consumer import Refused, Uncertain
+from ..consumer import NotUnderstood, Refused, Uncertain
 from ..fieldroom import MyJobs
 from .base import FieldCase, command, inspect_path, sender
 from .definitions import third_result
@@ -438,6 +438,37 @@ class ReceiptTests(FieldCase, TestCase):
         # The policy is asked before the revision, and there's nothing left to inspect.
         self.assertCode(answer, "not_allowed")
         self.assertOrder(self.job, inspections=1, revision=2)
+
+    def test_the_job_is_open_again_before_anyone_hears_of_the_first(self):
+        """With a new command for the new revision, this would be a second inspection."""
+        consumer, draft = self.lose_the_answer()
+        review(
+            context=self.context(self.supervisor),
+            work_order=self.job,
+            expected_revision=2,
+            approve=False,
+        )
+        consumer.sync()
+        self.assertEqual(consumer.records("jobs")[0]["actions"], ["inspect"])
+        with self.assertRaises(ValueError):
+            consumer.submit(consumer.reopen(draft))
+        self.assertEqual(consumer.submit(draft)["revision"], "2")
+        self.assertOrder(self.job, inspections=1, revision=3)
+
+    def test_someone_else_with_the_same_client(self):
+        """Both see the same job, one after the other."""
+        consumer, draft = self.draft(
+            self.technician, self.job, {"Result": "Pass", "Notes": SENTINEL}
+        )
+        self.give(self.job, self.other_technician)
+        consumer._send = self.sender(self.other_technician)
+        consumer.sync()
+        for use in [consumer.reopen, consumer.submit]:
+            with self.assertRaises(NotUnderstood):
+                use(draft)
+        own = consumer.open("jobs", str(self.job.pk), "inspect")
+        self.assertEqual(own.answers, {"result": None, "notes": None})
+        self.assertOrder(self.job, inspections=0, revision=2)
 
     def test_the_id_with_something_else(self):
         _, draft = self.lose_the_answer()

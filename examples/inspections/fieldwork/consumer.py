@@ -13,6 +13,8 @@ from datetime import date
 
 PROTOCOL = 1
 YES_AND_NO = {"yes": True, "no": False}
+# The server can say these before it looks whether the command was done already.
+UNSETTLED = ("not_signed_in", "not_allowed")
 
 
 class NotUnderstood(Exception):
@@ -24,7 +26,7 @@ class Uncertain(Exception):
 
 
 class Refused(Exception):
-    """The server said no, and did nothing."""
+    """The server said no, and did nothing this time."""
 
     def __init__(self, code, details):
         super().__init__(code)
@@ -100,6 +102,8 @@ def can_ask(field):
 class Draft:
     """An action that somebody is filling in, for the record as they saw it."""
 
+    # The workspace and the id of the account. Somebody else's record can have the same id.
+    owner: tuple
     resource: str
     record: dict
     action: dict
@@ -130,15 +134,18 @@ class Draft:
         """Not required, and nothing that this client can ask for."""
         return [f for f in self.action["fields"] if not can_ask(f)]
 
+    def check_settled(self):
+        if self.command_id:
+            raise ValueError(
+                "The last command may have been done. Send it again first."
+            )
+
     def fill(self, answer):
         """
         ``answer`` is somebody at the screen. It gets each label and returns what they type or
         pick, or ``None`` if they leave it as it is.
         """
-        if self.command_id:
-            raise ValueError(
-                "The last command may have been done. Send it again first."
-            )
+        self.check_settled()
         for control in self.controls:
             text = answer(control.label)
             if text is not None:
@@ -180,6 +187,13 @@ class Consumer:
         self.snapshots = snapshots
 
     @property
+    def owner(self):
+        """Whose records these are, or ``None`` before ``sync()`` and after it failed."""
+        if self.manifest is None:
+            return None
+        return self.manifest["workspace"], self.manifest["account"]["id"]
+
+    @property
     def resources(self):
         return self.manifest["resources"] if self.manifest else []
 
@@ -197,14 +211,20 @@ class Consumer:
         """A ``Draft``. Raises ``Unsupported``, or ``LookupError`` if it isn't offered."""
         for action in self.actions(resource, record_id):
             if action["key"] == action_key:
-                return Draft(resource, self._find_record(resource, record_id), action)
+                record = self._find_record(resource, record_id)
+                return Draft(self.owner, resource, record, action)
         raise LookupError("This isn't offered.")
 
     def reopen(self, draft):
         """
         After ``sync()``: the same action as it is now, or ``None`` if it's gone. The answers that
         still fit are kept, for somebody to look at again. Nothing is sent.
+
+        A ``ValueError`` if the last command may have been done: the new draft would be another
+        command, and could do it twice.
         """
+        self._check_owner(draft)
+        draft.check_settled()
         try:
             new = self.open(draft.resource, draft.record["id"], draft.action["key"])
         except LookupError:
@@ -218,8 +238,10 @@ class Consumer:
     def submit(self, draft):
         """
         Returns the receipt. After ``Refused`` the draft can be corrected and is a new command.
-        After ``Uncertain`` this sends the same one.
+        After ``Uncertain`` this sends the same one, until an answer says what came of it.
         """
+        self._check_owner(draft)
+        was_uncertain = draft.command_id is not None
         draft.command_id = draft.command_id or str(uuid.uuid4())
         draft.errors = {}
         path = "v1/resources/{}/{}/actions/{}".format(
@@ -232,9 +254,10 @@ class Consumer:
             "answers": {k: v for k, v in draft.answers.items() if v is not None},
         }
         try:
-            return self._ask("POST", path, command)
+            return self._read_receipt(draft, self._ask("POST", path, command))
         except Refused as refused:
-            draft.command_id = None
+            if not (was_uncertain and refused.code in UNSETTLED):
+                draft.command_id = None
             found = {**refused.details.get("fields", {})}
             if general := refused.details.get("form"):
                 found[None] = general
@@ -243,7 +266,23 @@ class Consumer:
 
     def receipt(self, draft):
         """For a command without an answer. ``Refused`` only means that it wasn't done yet."""
-        return self._ask("GET", f"v1/commands/{draft.command_id}")
+        self._check_owner(draft)
+        answer = self._ask("GET", f"v1/commands/{draft.command_id}")
+        return self._read_receipt(draft, answer)
+
+    def _check_owner(self, draft):
+        if draft.owner != self.owner:
+            raise NotUnderstood("This is somebody else's draft.")
+
+    def _read_receipt(self, draft, answer):
+        """Anything but the receipt of this very command leaves it uncertain."""
+        if (
+            answer.get("command_id") != draft.command_id
+            or answer.get("outcome") != "accepted"
+            or not isinstance(answer.get("revision", 0), str | None)
+        ):
+            raise Uncertain("This isn't the receipt of the command.")
+        return answer
 
     def _clear(self):
         self.manifest = None
