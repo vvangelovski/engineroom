@@ -1,8 +1,10 @@
 """The consumer with the real django-fieldroom, by way of Django's test client."""
 
 import json
+from datetime import timedelta
 from unittest import mock
 
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -172,7 +174,11 @@ class RecordTests(FieldCase, TestCase):
 
     def test_the_same_jobs_as_the_exposure(self):
         for user in [self.technician, self.other_technician, self.supervisor, None]:
-            self.work_order("Lift", user)
+            order = self.work_order("Lift", user)
+        # The last one is due first.
+        sooner = self.work_order("Pump", self.technician)
+        sooner.due_at = order.due_at - timedelta(days=1)
+        sooner.save()
         self.work_order("Crane", self.technician, workspace=self.south)
         for user in [self.technician, self.other_technician, self.supervisor]:
             request = mock.Mock(call=self.context(user))
@@ -239,6 +245,29 @@ class WritingTests(FieldCase, TestCase):
         consumer.submit(draft)
         self.assertOrder(self.job, inspections=1, revision=2)
 
+    def test_what_only_the_service_finds(self):
+        """After both have checked the form. Its codes and places get to the client."""
+        problem = ValidationError("Not on a Sunday.", code="sunday")
+        for error, fields, general in [
+            (problem, {}, ["sunday"]),
+            (ValidationError({"notes": problem}), {"notes": ["sunday"]}, []),
+            (ValidationError({"elsewhere": problem}), {}, ["sunday"]),
+        ]:
+            with (
+                self.subTest(str(error)),
+                mock.patch(
+                    "workorders.operations.record_inspection", side_effect=error
+                ),
+            ):
+                answer = self.ask(
+                    self.technician, "POST", inspect_path(self.job), command()
+                )
+                self.assertEqual(self.assertCode(answer, "invalid_answers"), 422)
+                found = answer[1]["error"]
+                codes = {k: [e["code"] for e in v] for k, v in found["fields"].items()}
+                self.assertEqual(codes, fields)
+                self.assertEqual([e["code"] for e in found["form"]], general)
+
     def test_a_third_choice_reaches_both_clients(self):
         consumer, draft = self.draft(self.technician, self.job)
         with third_result():
@@ -296,7 +325,10 @@ class WritingTests(FieldCase, TestCase):
             self.assertEqual(newer.action["version"], 2)
             self.assertEqual(newer.answers["result"], "pass")
             # Engineroom has no version 2, so the adapter's own mistake saves nothing.
-            with self.assertRaises(RuntimeError), self.assertLogs("django.request"):
+            with (
+                self.assertRaisesMessage(RuntimeError, "unsupported_version"),
+                self.assertLogs("django.request"),
+            ):
                 consumer.submit(newer)
         self.assertOrder(self.job, inspections=0, revision=1)
 
