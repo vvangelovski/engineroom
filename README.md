@@ -84,6 +84,8 @@ again whose answer got lost. [Milestone 2](docs/milestone-2.md) has the same ins
 [Backroom](https://github.com/vvangelovski/django-backroom) and on a Wagtail page with
 [Frontroom](https://github.com/vvangelovski/frontroom). Both are optional, and only that example needs them.
 [Milestone 3](docs/milestone-3.md) has a client that knows none of the operations, and finds out what someone can do.
+[Milestone 4](docs/milestone-4.md) has the inspection in [Fieldroom](https://github.com/vvangelovski/fieldroom), which is
+optional too, and says when plain Django is the better choice.
 
 ## Tests
 
@@ -94,4 +96,5 @@ tox -e py313-django61
 tox -e postgres      # concurrent transactions; connects with the PG* variables
 tox -e wheel         # the wheel in an empty project
 tox -e rooms         # with Backroom and Frontroom, which "tox" leaves out
+tox -e fieldroom     # with Fieldroom, which it leaves out as well
 ```

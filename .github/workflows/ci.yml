@@ -39,3 +39,7 @@ jobs:
       - run: tox -e rooms
         env:
           DATABASE: postgres
+      # The real django-fieldroom, which nothing above has installed either.
+      - run: tox -e fieldroom
+        env:
+          DATABASE: postgres

@@ -100,7 +100,7 @@ contractor = engine.expose(
     operations=("inspect",),
     restrict=assigned_to_actor,
 )
-# For Fieldroom, later. Until then submissions.py, the explorer and the tests use it.
+# For Fieldroom, submissions.py and the explorer.
 technician = engine.expose(
     name="technician",
     resource="jobs",
