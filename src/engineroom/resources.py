@@ -21,7 +21,15 @@ class Operation:
     handler: Callable
 
 
-def operation(*, key, version, allowed, form=forms.Form, conflict=()):
+@dataclass(frozen=True)
+class Service:
+    declaration: Operation
+    key: str | None
+
+
+def operation(
+    function=None, /, *, key=None, version=1, allowed=None, form=forms.Form, conflict=()
+):
     """
     Make a method of a resource an operation, that an exposure can offer::
 
@@ -34,11 +42,19 @@ def operation(*, key, version, allowed, form=forms.Form, conflict=()):
     changed.
     """
 
-    def decorate(function):
-        function.operation = Operation(key, version, form, allowed, conflict, function)
-        return function
+    def declare(fn):
+        return Operation(key or fn.__name__, version, form, allowed, conflict, fn)
 
-    return decorate
+    def decorate(fn):
+        fn.operation = declare(fn)
+        return fn
+
+    if function is None:
+        return decorate
+    if allowed is not None:
+        # Assignment to a Resource. Do not modify a shared service function.
+        return Service(declare(function), key)
+    return decorate(function)
 
 
 class ModelResource:
@@ -108,6 +124,8 @@ def find_operations(resource):
         declared = getattr(getattr(type(resource), name), "operation", None)
         if not isinstance(declared, Operation):
             continue
+        if not callable(declared.allowed):
+            raise ImproperlyConfigured(f"{name} needs an allowed policy.")
         versions = found.setdefault(declared.key, {})
         if declared.version in versions:
             raise ImproperlyConfigured(

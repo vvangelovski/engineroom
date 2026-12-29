@@ -7,6 +7,9 @@ go wrong. Every interface of the project asks the same definition, whether it's 
 
 **This is a prototype.** Names and behavior will change, and it isn't on PyPI.
 
+For Django views start with [request-based operations](docs/requests.md).
+Use the explicit API below for multiple audiences, delegated actors and independent exposure policies.
+
 ```python
 from engineroom import ActorRef, CallContext, Engine, ModelResource, operation
 
