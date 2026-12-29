@@ -4,7 +4,15 @@ from .context import ActorRef, CallContext
 from .engine import Engine
 from .outcomes import Outcome, Status
 from .resources import ModelResource, operation
-from .simple import Registry, Resource, available_operations, execute, register
+from .simple import (
+    Registry,
+    Resource,
+    available_operations,
+    execute,
+    operation_form,
+    operations_for,
+    register,
+)
 
 __all__ = [
     "ActorRef",
@@ -18,5 +26,7 @@ __all__ = [
     "available_operations",
     "execute",
     "operation",
+    "operation_form",
+    "operations_for",
     "register",
 ]

@@ -85,6 +85,18 @@ class Exposure:
         ]
         return found
 
+    def operations_for(self, ctx, record_ids):
+        """Scope once per batch. Application policies and forms can still query."""
+        if record_ids is None:
+            raise TypeError("Supply a collection of record IDs.")
+        return {
+            obj.pk: [
+                self._describe_operation(ctx, op, obj)
+                for op in self._allowed_operations(ctx, obj)
+            ]
+            for obj in self._records(ctx).in_bulk(record_ids).values()
+        }
+
     def get(self, ctx, record_id):
         """One record with what can be done with it, or ``None``."""
         record = self._find(ctx, record_id)

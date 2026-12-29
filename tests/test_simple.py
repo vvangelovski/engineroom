@@ -73,6 +73,21 @@ class SimpleTests(TestCase):
             pk="amy", is_authenticated=True, is_active=True
         )
 
+    def test_batch(self):
+        ids = [self.obj.pk, self.obj.pk, 99999]
+        expected = self.registry.available_operations(self.request, self.obj)
+        with self.assertNumQueries(1):
+            actual = self.registry.operations_for(self.request, Ticket, ids)
+        self.assertEqual(actual, {self.obj.pk: expected})
+        self.assertIs(self.registry.operation_form(Ticket, "edit", version=2), Rename)
+        self.request.workspace = "south"
+        self.assertEqual(self.registry.operations_for(self.request, Ticket, ids), {})
+        self.request.user.is_active = False
+        with self.assertNumQueries(0):
+            self.assertEqual(
+                self.registry.operations_for(self.request, Ticket, ids), {}
+            )
+
     def run_action(self, action="close", revision=1, **kwargs):
         return self.registry.execute(
             self.request, Ticket, self.obj.pk, action, revision=revision, **kwargs

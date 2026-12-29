@@ -153,3 +153,14 @@ tox -e wheel         # the wheel in an empty project
 tox -e rooms         # with Backroom and Frontroom, which "tox" leaves out
 tox -e fieldroom     # with Fieldroom, which it leaves out as well
 ```
+
+### Discover operations for a page
+
+Call `operations_for(request, Ticket, ids)` with the primary keys on the
+current page. The result maps native primary keys to the same descriptions
+as individual calls. Missing and invisible rows have no entry. Django can
+split large batches. Policies and dynamic choices may still issue queries.
+Execute always checks the current scope, permission and revision again.
+
+An explicitly configured adapter can use `operation_form(Ticket, "edit", version=2)`
+to reuse a declared Django form. This is developer metadata, never an access check.

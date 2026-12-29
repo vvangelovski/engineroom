@@ -156,6 +156,18 @@ class Registry:
             include_record=False,
         )
 
+    def operation_form(self, model, key, *, version=1):
+        """Look up a declared form for an explicit adapter, never permission."""
+        return self._exposures[model].operations[key][version].form
+
+    def operations_for(self, request, model, record_ids):
+        """Return descriptions by native primary key. Omit invisible records."""
+        ctx = _context(request)
+        if ctx is None:
+            return {}
+        exposure = self._exposures[model]
+        return exposure.operations_for(ctx, record_ids)
+
     def available_operations(self, request, instance_or_model, record_id=None):
         """Re-read through scope even when given an instance. None means invisible."""
         ctx = _context(request)
@@ -173,3 +185,5 @@ default_registry = Registry()
 register = default_registry.register
 execute = default_registry.execute
 available_operations = default_registry.available_operations
+operations_for = default_registry.operations_for
+operation_form = default_registry.operation_form
