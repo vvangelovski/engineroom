@@ -1,36 +1,16 @@
 # Request-based operations
 
+Start with [the recommended request API example](../README.md#start-with-the-request-api).
+
 Add `"engineroom"` to INSTALLED_APPS to discover each installed application's
 `operations.py`, or import the declarations explicitly at startup.
 Registration creates an internal Django-user exposure. It adds no routes.
 Use [the explicit API](../README.md) to expose operations to other actors.
 
-This example uses the test Ticket model. A trusted view sets request.workspace
-from a verified team membership. The owner field stores the user's key as text.
-
-```python
-from engineroom import Resource, available_operations, execute, operation, register
-
-@register(Ticket)
-class Tickets(Resource):
-    fields = ("title",)
-
-    def get_queryset(self, request):
-        return Ticket.objects.filter(team=request.workspace)
-
-    def can_close(self, request, ticket):
-        return ticket.owner == str(request.user.pk) and ticket.state == "open"
-
-    @operation
-    def close(self, request, ticket):
-        return close_ticket(ticket, request.user, request.workspace)
-
-actions = available_operations(request, ticket)
-assert [action["key"] for action in actions] == ["close"]
-result = execute(request, Ticket, ticket.pk, "close", revision=ticket.revision)
-assert result.ok
-assert available_operations(request, ticket) == []
-```
+Run the README example from a checkout with Django installed using
+`PYTHONPATH=src python -m django test tests.test_simple --settings=tests.settings`.
+The fixture supplies a scoped ticket, an authenticated request and the
+conditional update in close_ticket.
 
 Discovery reloads the record through the current queryset. It returns None
 for an invisible record and an empty list when no operation is allowed.

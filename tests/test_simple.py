@@ -143,7 +143,7 @@ class SimpleTests(TestCase):
             ).update(state="closed", revision=ticket.revision + 1)
             self.assertEqual(updated, 1)
 
-        doc = Path(__file__).resolve().parents[1] / "docs" / "requests.md"
+        doc = Path(__file__).resolve().parents[1] / "README.md"
         source = doc.read_text().split("```python\n")[1].split("```")[0]
         registry = Registry()
         with patch.multiple(

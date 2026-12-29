@@ -7,8 +7,58 @@ go wrong. Every interface of the project asks the same definition, whether it's 
 
 **This is a prototype.** Names and behavior will change, and it isn't on PyPI.
 
-For Django views start with [request-based operations](docs/requests.md).
-Use the explicit API below for multiple audiences, delegated actors and independent exposure policies.
+## Start with the request API
+
+For an authenticated Django view, use `@register`, `Resource` and
+`@operation`. Add `"engineroom"` to `INSTALLED_APPS` and put declarations
+in your app's `operations.py`, or import them explicitly at startup.
+Registration creates no HTTP routes. An operation without a policy is denied.
+
+This example uses the test Ticket model. A trusted view sets request.workspace
+from a verified team membership. The owner field stores the user's key as text.
+
+```python
+from engineroom import Resource, available_operations, execute, operation, register
+
+@register(Ticket)
+class Tickets(Resource):
+    fields = ("title",)
+
+    def get_queryset(self, request):
+        return Ticket.objects.filter(team=request.workspace)
+
+    def can_close(self, request, ticket):
+        return ticket.owner == str(request.user.pk) and ticket.state == "open"
+
+    @operation
+    def close(self, request, ticket):
+        return close_ticket(ticket, request.user, request.workspace)
+
+# In a view, with a ticket loaded through the user's scope.
+actions = available_operations(request, ticket)
+assert [action["key"] for action in actions] == ["close"]
+# On confirmation, pass the revision the user saw.
+result = execute(request, Ticket, ticket.pk, "close", revision=ticket.revision)
+assert result.ok
+assert available_operations(request, ticket) == []
+```
+
+The application supplies `Ticket` and `close_ticket`. The service must recheck
+permission and revision when it writes. Discovery describes what is available
+now. The server checks again on execution.
+
+[Forms, existing services and conflict handling](docs/requests.md) ·
+[Run this example in its test fixture](tests/test_simple.py) ·
+[Compare three implementations in the maintenance lab](https://github.com/vvangelovski/django-roomkit/tree/main/examples/maintenance)
+
+## When to use the explicit API
+
+Use `Engine` and `ModelResource` for separate audiences, delegated authority,
+devices or API clients with their own identities. Both APIs use the same
+execution and discovery machinery.
+
+<details>
+<summary>Example with a contractor exposure</summary>
 
 ```python
 from engineroom import ActorRef, CallContext, Engine, ModelResource, operation
@@ -64,7 +114,9 @@ An actor doesn't have to be a user. It can be a partner's system or a device, wi
 system that acts for a user who has granted that. An exposure names the kinds that it's for, and anyone else finds
 nothing there. Engineroom doesn't sign anybody in, and stores no identities or grants: the project does.
 
-## Try it
+</details>
+
+## Try the explicit inspection demo
 
 It needs Python 3.12 or newer and Django 5.2 or newer.
 
@@ -80,7 +132,7 @@ Sign in as `supervisor` or `contractor`, with the password `demo`. Each has the 
 ([before.py](examples/inspections/workorders/before.py)) and with Engineroom
 ([after.py](examples/inspections/workorders/after.py), [operations.py](examples/inspections/workorders/operations.py)).
 
-[What the prototype shows so far](docs/prototype.md) has the comparison, the whole public surface, and what isn't
+[What the prototype shows so far](docs/prototype.md) has the comparison, the original explicit API, and what isn't
 proven yet. [Milestone 1A](docs/milestone-1a.md) adds a partner's system over HTTP and simulated printers, with
 commands for trying both. [Milestone 1B](docs/milestone-1b.md) returns what a service returned, and finds an inspection
 again whose answer got lost. [Milestone 2](docs/milestone-2.md) has the same inspection in
